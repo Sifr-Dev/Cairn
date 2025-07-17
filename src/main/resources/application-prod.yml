@@ -1,0 +1,47 @@
+# Production profile.
+#
+# Deliberately has no defaults for credentials: the service refuses to start
+# without them rather than silently running with the development secret.
+spring:
+  datasource:
+    url: ${CAIRN_DB_URL}
+    username: ${CAIRN_DB_USER}
+    password: ${CAIRN_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${CAIRN_DB_POOL_SIZE:20}
+
+cairn:
+  security:
+    jwt:
+      secret: ${CAIRN_JWT_SECRET}
+    clients:
+      - id: ${CAIRN_READER_ID}
+        secret: ${CAIRN_READER_SECRET}
+        roles: [reader]
+      - id: ${CAIRN_ATTESTOR_ID}
+        secret: ${CAIRN_ATTESTOR_SECRET}
+        roles: [attestor]
+      - id: ${CAIRN_ADMIN_ID}
+        secret: ${CAIRN_ADMIN_SECRET}
+        roles: [admin]
+  cors:
+    allowed-origins: ${CAIRN_CORS_ORIGINS:}
+
+server:
+  forward-headers-strategy: framework
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  otlp:
+    tracing:
+      export:
+        enabled: ${CAIRN_OTLP_ENABLED:true}
+
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO

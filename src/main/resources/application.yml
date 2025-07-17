@@ -1,0 +1,113 @@
+spring:
+  application:
+    name: cairn
+  datasource:
+    url: ${CAIRN_DB_URL:jdbc:postgresql://localhost:5432/cairn}
+    username: ${CAIRN_DB_USER:cairn}
+    password: ${CAIRN_DB_PASSWORD:cairn}
+    hikari:
+      maximum-pool-size: ${CAIRN_DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 64
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${CAIRN_PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  compression:
+    enabled: true
+  tomcat:
+    max-http-form-post-size: 1MB
+
+cairn:
+  security:
+    jwt:
+      # Development default only. application-prod.yml requires CAIRN_JWT_SECRET.
+      secret: ${CAIRN_JWT_SECRET:cairn-development-secret-change-me-0123456789}
+      issuer: ${CAIRN_JWT_ISSUER:cairn}
+      ttl: 15m
+    clients:
+      - id: ${CAIRN_READER_ID:cairn-reader}
+        secret: ${CAIRN_READER_SECRET:reader-dev-secret}
+        roles: [reader]
+      - id: ${CAIRN_ATTESTOR_ID:cairn-attestor}
+        secret: ${CAIRN_ATTESTOR_SECRET:attestor-dev-secret}
+        roles: [attestor]
+      - id: ${CAIRN_ADMIN_ID:cairn-admin}
+        secret: ${CAIRN_ADMIN_SECRET:admin-dev-secret}
+        roles: [admin]
+  rate-limit:
+    enabled: true
+    requests-per-minute: ${CAIRN_RATE_LIMIT_PER_MINUTE:120}
+    burst: ${CAIRN_RATE_LIMIT_BURST:120}
+    trust-forwarded-headers: ${CAIRN_TRUST_FORWARDED_HEADERS:false}
+  cors:
+    allowed-origins: ${CAIRN_CORS_ORIGINS:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: cairn
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${CAIRN_TRACE_SAMPLE:0.1}
+  otlp:
+    tracing:
+      export:
+        enabled: ${CAIRN_OTLP_ENABLED:false}
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+    metrics:
+      export:
+        enabled: false
+
+logging:
+  structured:
+    format:
+      console: ${CAIRN_LOG_FORMAT:ecs}
+  level:
+    root: INFO
+    dev.sifr.cairn: INFO
+    org.hibernate.SQL: WARN
+
+info:
+  app:
+    name: Cairn
+    description: Tamper-evident artifact provenance registry
+    version: ${CAIRN_VERSION:0.1.0}
+    commit: ${CAIRN_GIT_COMMIT:unknown}

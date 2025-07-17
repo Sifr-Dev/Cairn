@@ -1,0 +1,18 @@
+# Local, dependency-free development profile: H2 in PostgreSQL mode.
+#
+# This exists so the service can be started without Docker. It is not a
+# production profile: the database is in-memory and disappears on shutdown.
+spring:
+  datasource:
+    url: jdbc:h2:mem:cairn-local;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  structured:
+    format:
+      console: ecs
