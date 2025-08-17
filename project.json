@@ -1,0 +1,11 @@
+{
+  "name": "Cairn",
+  "description": "Tamper-evident artifact provenance registry",
+  "stack": [
+    "maven",
+    "spring-boot",
+    "postgresql"
+  ],
+  "status": "active",
+  "primary_language": "Java"
+}

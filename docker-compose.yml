@@ -1,0 +1,57 @@
+name: cairn
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cairn
+      POSTGRES_USER: cairn
+      POSTGRES_PASSWORD: ${CAIRN_DB_PASSWORD:-cairn}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cairn -d cairn"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  cairn:
+    build:
+      context: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CAIRN_DB_URL: jdbc:postgresql://postgres:5432/cairn
+      CAIRN_DB_USER: cairn
+      CAIRN_DB_PASSWORD: ${CAIRN_DB_PASSWORD:-cairn}
+      CAIRN_JWT_SECRET: ${CAIRN_JWT_SECRET:?set CAIRN_JWT_SECRET (32+ bytes) in .env}
+      CAIRN_READER_ID: ${CAIRN_READER_ID:-cairn-reader}
+      CAIRN_READER_SECRET: ${CAIRN_READER_SECRET:?set CAIRN_READER_SECRET in .env}
+      CAIRN_ATTESTOR_ID: ${CAIRN_ATTESTOR_ID:-cairn-attestor}
+      CAIRN_ATTESTOR_SECRET: ${CAIRN_ATTESTOR_SECRET:?set CAIRN_ATTESTOR_SECRET in .env}
+      CAIRN_ADMIN_ID: ${CAIRN_ADMIN_ID:-cairn-admin}
+      CAIRN_ADMIN_SECRET: ${CAIRN_ADMIN_SECRET:?set CAIRN_ADMIN_SECRET in .env}
+      CAIRN_OTLP_ENABLED: ${CAIRN_OTLP_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+      CAIRN_TRUST_FORWARDED_HEADERS: "true"
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 45s
+
+volumes:
+  pgdata:
