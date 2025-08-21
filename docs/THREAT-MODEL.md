@@ -1,5 +1,7 @@
 # Threat model
 
+**Languages:** English | [العربية](ar/THREAT-MODEL.md)
+
 ## What Cairn is defending against
 
 The registry records evidence about artifacts. The property it can actually enforce is
