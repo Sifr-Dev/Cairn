@@ -3,10 +3,12 @@ package dev.sifr.cairn.domain;
 import java.util.List;
 
 /**
- * A recorded signature envelope.
+ * A legacy v1 signature envelope recorded by earlier releases.
  *
- * <p>{@code value} is the encoded signature bytes (hex or base64, decided by the
- * producer). The registry records and chains it; it does not verify it.
+ * <p>{@code value} was never cryptographically verified. Rows containing this
+ * envelope remain readable and chain-checkable, but {@link SignatureEnvelope}
+ * reports them as {@code LEGACY_UNVERIFIED}; they can never produce a
+ * {@code SIGNATURE_VERIFIED} result. New appends must use the hybrid v2 suite.
  */
 public record Signature(String keyId, String algorithm, String value) {
 

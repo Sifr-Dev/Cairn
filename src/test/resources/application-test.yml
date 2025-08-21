@@ -23,6 +23,11 @@ cairn:
     requests-per-minute: 10000
     burst: 10000
     trust-forwarded-headers: false
+  trust:
+    # Existing HTTP/API compatibility tests exercise the v1 envelope path. Trust
+    # tests override this to STRICT explicitly.
+    mode: LEGACY
+    require-checkpoint-for-trusted: true
 
 management:
   tracing:
