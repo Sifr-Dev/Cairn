@@ -3,9 +3,7 @@ package dev.sifr.cairn.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.sifr.cairn.domain.AttestationKind;
-import dev.sifr.cairn.domain.ChainHasher;
 import dev.sifr.cairn.domain.VerificationReport;
-import dev.sifr.cairn.persistence.Attestation;
 import dev.sifr.cairn.persistence.Cairn;
 import dev.sifr.cairn.service.AppendAttestationCommand;
 import dev.sifr.cairn.service.CairnService;
@@ -127,12 +125,5 @@ class PostgresContainerIT {
     private AppendAttestationCommand command(String json) {
         return new AppendAttestationCommand(AttestationKind.BUILD, "it-builder", mapper.readTree(json),
                 List.of(new dev.sifr.cairn.domain.Signature("it-key", "ed25519", "c2ln")), "integration");
-    }
-
-    @SuppressWarnings("unused")
-    private static String entryHash(Attestation attestation) {
-        return ChainHasher.entryHash(attestation.getCairn().getId().toString(), attestation.getSequence(),
-                attestation.getKind().name(), attestation.getBuilder(), attestation.getPayloadDigest(),
-                attestation.getSignaturesJson(), attestation.getNote(), attestation.getPrevHash());
     }
 }
