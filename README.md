@@ -215,7 +215,7 @@ installed on this machine** (`docker: command not found`), so they skipped local
 migration.
 
 CI (GitHub Actions, run
-[46173982726](https://github.com/Sifr-Dev/Cairn/actions/runs/46173982726)) executed them
+[46175002103](https://github.com/Sifr-Dev/Cairn/actions/runs/46175002103)) executed them
 for real: the `verify` job ran 145 unit/API tests plus 3 Testcontainers tests against
 `postgres:17-alpine` with zero skips; the `postgres` job ran `PostgresServiceIT` against
 a PostgreSQL 17 service container; and the `container` job built the multi-stage image
