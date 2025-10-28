@@ -1,5 +1,7 @@
 # Operations
 
+**Languages:** English | [العربية](ar/OPERATIONS.md)
+
 This document is written for whoever is on call for a Cairn deployment. It is
 deliberately specific about what is implemented and what is only a recommendation.
 
