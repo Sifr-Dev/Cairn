@@ -1,3 +1,5 @@
+<div dir="rtl" align="right">
+
 <img src="assets/negative-mark.svg" alt="Negative" width="64" />
 
 # Cairn
@@ -381,3 +383,5 @@ dev.sifr.cairn
 ## الترخيص
 
 MIT — راجع [LICENSE](LICENSE).
+
+</div>
