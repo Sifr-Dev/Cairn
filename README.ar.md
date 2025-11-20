@@ -269,7 +269,7 @@ Testcontainers) و`PostgresServiceIT` (اختبار واحد، PostgreSQL يوف
 
 ## البنية
 
-```
+```text
 dev.sifr.cairn
 ├── domain/       canonical JSON, chain hashing, verification, ETags   (no Spring, no JPA)
 ├── persistence/  Cairn and Attestation entities, Spring Data repositories

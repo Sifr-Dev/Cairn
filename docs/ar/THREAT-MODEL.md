@@ -25,7 +25,7 @@
 
 ## حدود الثقة
 
-```
+```text
 client ──TLS──> reverse proxy ──> Cairn (JWT bearer, role checks) ──> PostgreSQL
                                                                        │
                                                           backups / replicas / operators
