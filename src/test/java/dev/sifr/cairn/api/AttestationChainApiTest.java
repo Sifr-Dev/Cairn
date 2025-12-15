@@ -96,7 +96,7 @@ class AttestationChainApiTest extends AbstractApiTest {
     }
 
     @Test
-    void verifyReportsValidChainAndMarksCairnVerified() throws Exception {
+    void verifyReportsChainIntactAndLegacySignatureState() throws Exception {
         String id = createCairn("pkg:maven/org.example/app@1.4.2", DIGEST_A);
         append(id, "\"v0\"", "{\"step\":1}").andExpect(status().isCreated());
         append(id, "\"v1\"", "{\"step\":2}").andExpect(status().isCreated());
@@ -104,16 +104,20 @@ class AttestationChainApiTest extends AbstractApiTest {
         mvc.perform(post("/api/v1/cairns/{id}/verify", id).with(as("ATTESTOR")))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ETAG, "\"v3\""))
-                .andExpect(jsonPath("$.outcome").value("VALID"))
+                .andExpect(jsonPath("$.outcome").value("CHAIN_INTACT"))
+                .andExpect(jsonPath("$.chainState").value("CHAIN_INTACT"))
                 .andExpect(jsonPath("$.entriesChecked").value(2))
                 .andExpect(jsonPath("$.failures").isEmpty())
-                .andExpect(jsonPath("$.status").value("VERIFIED"))
+                .andExpect(jsonPath("$.signatureState").value("LEGACY_UNVERIFIED"))
+                .andExpect(jsonPath("$.trustState").value("CHAIN_ONLY"))
+                .andExpect(jsonPath("$.status").value("CHAIN_INTACT"))
                 .andExpect(jsonPath("$.computedHeadHash").isNotEmpty())
                 .andExpect(jsonPath("$.recordedHeadHash").isNotEmpty())
                 .andExpect(jsonPath("$.durationMicros").isNumber());
 
         mvc.perform(get("/api/v1/cairns/{id}", id).with(as("READER")))
-                .andExpect(jsonPath("$.cairn.status").value("VERIFIED"))
+                .andExpect(jsonPath("$.cairn.status").value("CHAIN_INTACT"))
+                .andExpect(jsonPath("$.cairn.trustState").value("CHAIN_ONLY"))
                 .andExpect(jsonPath("$.cairn.lastVerifiedBy").value("test-attestor"))
                 .andExpect(jsonPath("$.attestations.length()").value(2));
     }
@@ -141,7 +145,7 @@ class AttestationChainApiTest extends AbstractApiTest {
 
         mvc.perform(post("/api/v1/cairns/{id}/verify", id).with(as("ATTESTOR")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("INVALID"))
+                .andExpect(jsonPath("$.outcome").value("CHAIN_BROKEN"))
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.failures[*].code",
                         org.hamcrest.Matchers.hasItem("PAYLOAD_DIGEST_MISMATCH")));
