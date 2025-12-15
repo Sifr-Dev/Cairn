@@ -4,16 +4,20 @@ import dev.sifr.cairn.api.dto.AppendAttestationRequest;
 import dev.sifr.cairn.api.dto.AttestationResponse;
 import dev.sifr.cairn.api.dto.CairnDetailResponse;
 import dev.sifr.cairn.api.dto.CairnResponse;
+import dev.sifr.cairn.api.dto.CheckpointDocumentResponse;
+import dev.sifr.cairn.api.dto.CheckpointResponse;
 import dev.sifr.cairn.api.dto.CreateCairnRequest;
 import dev.sifr.cairn.api.dto.PageResponse;
 import dev.sifr.cairn.api.dto.RevokeRequest;
+import dev.sifr.cairn.api.dto.SubmitCheckpointRequest;
 import dev.sifr.cairn.api.dto.VerificationResponse;
 import dev.sifr.cairn.domain.AttestationKind;
 import dev.sifr.cairn.domain.CairnStatus;
+import dev.sifr.cairn.domain.CairnVerificationReport;
 import dev.sifr.cairn.domain.ETags;
-import dev.sifr.cairn.domain.VerificationReport;
 import dev.sifr.cairn.persistence.Attestation;
 import dev.sifr.cairn.persistence.Cairn;
+import dev.sifr.cairn.persistence.CairnCheckpoint;
 import dev.sifr.cairn.service.AppendAttestationCommand;
 import dev.sifr.cairn.service.AttestationNotFoundException;
 import dev.sifr.cairn.service.CairnService;
@@ -21,6 +25,7 @@ import dev.sifr.cairn.service.CreateCairnCommand;
 import dev.sifr.cairn.service.InvalidPreconditionException;
 import dev.sifr.cairn.service.PreconditionFailedException;
 import dev.sifr.cairn.service.PreconditionRequiredException;
+import dev.sifr.cairn.service.SubmitCheckpointCommand;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -168,7 +173,7 @@ public class CairnController {
         AttestationKind kind = request.kind();
         Attestation attestation = service.append(id,
                 new AppendAttestationCommand(kind, request.builder(), request.predicate(),
-                        mapper.toSignatures(request.signatures()), request.note()),
+                        mapper.toEnvelopes(request.signatures()), request.note()),
                 expectedVersion, jwt.getSubject());
         long newVersion = attestation.getCairn().getVersion();
         return ResponseEntity.created(URI.create("/api/v1/cairns/" + id + "/attestations/" + attestation.getSequence()))
@@ -178,18 +183,58 @@ public class CairnController {
 
     @PostMapping("/{id}/verify")
     @PreAuthorize("hasRole('ATTESTOR')")
-    @Operation(summary = "Verify chain integrity",
-            description = "Recomputes every entry hash from stored bytes and records the outcome on the cairn.")
+    @Operation(summary = "Verify chain integrity, signatures and the latest checkpoint",
+            description = "Recomputes every link from stored bytes, verifies registered hybrid signatures "
+                    + "and compares the head with the latest externally signed checkpoint. Chain linkage, "
+                    + "signature state and trust state are reported separately.")
     @SecurityRequirement(name = "bearer-jwt")
     public ResponseEntity<VerificationResponse> verify(@PathVariable UUID id,
                                                        @AuthenticationPrincipal Jwt jwt) {
         long started = System.nanoTime();
-        VerificationReport report = service.verify(id, jwt.getSubject());
+        CairnVerificationReport report = service.verify(id, jwt.getSubject());
         long micros = (System.nanoTime() - started) / 1_000;
         Cairn cairn = service.require(id);
         VerificationResponse body = VerificationResponse.from(report, cairn.getStatus(),
                 cairn.getLastVerifiedAt() == null ? Instant.now() : cairn.getLastVerifiedAt(), micros);
         return ResponseEntity.ok().eTag(ETags.of(cairn.getVersion())).body(body);
+    }
+
+    @GetMapping("/{id}/checkpoint")
+    @PreAuthorize("hasRole('READER')")
+    @Operation(summary = "Get the canonical next checkpoint document",
+            description = "Sign this document offline with a registered checkpoint key and submit it to "
+                    + "the checkpoints endpoint. The registry never holds private keys.")
+    @SecurityRequirement(name = "bearer-jwt")
+    public CheckpointDocumentResponse checkpointDocument(@PathVariable UUID id) {
+        return CheckpointDocumentResponse.from(service.checkpointDocument(id));
+    }
+
+    @GetMapping("/{id}/checkpoints")
+    @PreAuthorize("hasRole('READER')")
+    @Operation(summary = "List stored external checkpoints")
+    @SecurityRequirement(name = "bearer-jwt")
+    public List<CheckpointResponse> checkpoints(@PathVariable UUID id) {
+        return service.checkpoints(id).stream().map(CheckpointResponse::from).toList();
+    }
+
+    @PostMapping("/{id}/checkpoints")
+    @PreAuthorize("hasRole('ATTESTOR')")
+    @Operation(summary = "Submit an externally signed checkpoint",
+            description = "Requires a hybrid ML-DSA-65 + Ed25519 signature over the current checkpoint "
+                    + "document. The head and attestation count are taken from the stored cairn.")
+    @SecurityRequirement(name = "bearer-jwt")
+    public ResponseEntity<CheckpointResponse> submitCheckpoint(
+            @PathVariable UUID id,
+            @Valid @RequestBody SubmitCheckpointRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        CairnCheckpoint checkpoint = service.submitCheckpoint(id,
+                new SubmitCheckpointCommand(request.checkpointSequence(), request.keyId(),
+                        request.mlDsaSignature(), request.ed25519Signature()), jwt.getSubject());
+        Cairn cairn = service.require(id);
+        return ResponseEntity.created(URI.create("/api/v1/cairns/" + id + "/checkpoints/"
+                        + checkpoint.getCheckpointSequence()))
+                .eTag(ETags.of(cairn.getVersion()))
+                .body(CheckpointResponse.from(checkpoint));
     }
 
     @PostMapping("/{id}/revoke")
