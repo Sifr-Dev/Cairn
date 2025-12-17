@@ -3,6 +3,7 @@ package dev.sifr.cairn.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.sifr.cairn.domain.AttestationKind;
+import dev.sifr.cairn.domain.CairnVerificationReport;
 import dev.sifr.cairn.domain.VerificationReport;
 import dev.sifr.cairn.persistence.Cairn;
 import dev.sifr.cairn.service.AppendAttestationCommand;
@@ -56,9 +57,9 @@ class PostgresServiceIT {
                         mapper.readTree("{\"ci\":true}"), List.of(), "from ci"),
                 cairn.getVersion(), "ci-attestor");
 
-        VerificationReport report = service.verify(cairn.getId(), "ci-verifier");
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
-        assertThat(report.entriesChecked()).isEqualTo(1);
+        CairnVerificationReport report = service.verify(cairn.getId(), "ci-verifier");
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
+        assertThat(report.chain().entriesChecked()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cairn WHERE subject_digest = ?", Long.class, digest))
                 .isEqualTo(1);
     }
