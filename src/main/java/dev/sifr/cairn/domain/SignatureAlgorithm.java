@@ -3,13 +3,10 @@ package dev.sifr.cairn.domain;
 import java.util.regex.Pattern;
 
 /**
- * Legacy v1 algorithm labels.
+ * Signature syntax accepted by the registry.
  *
- * <p>These strings remain parseable so old chains can be read and reported
- * honestly, but only the hybrid v2 suite ({@link SignatureSuite}) can produce a
- * trusted state. In particular, no RSA/ECDSA/PGP path is used for trust
- * decisions; this release deliberately does not replace post-quantum evidence
- * with a classical algorithm.
+ * <p>Only the envelope is validated. Cryptographic verification against a key
+ * registry is not implemented; see {@code docs/THREAT-MODEL.md}.
  */
 public enum SignatureAlgorithm {
     ED25519,

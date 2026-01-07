@@ -44,11 +44,11 @@ class CairnQueryApiTest extends AbstractApiTest {
 
         mvc.perform(get("/api/v1/cairns")
                         .param("subject", "pkg:maven/org.example/one@1.0.0")
-                        .param("status", "CHAIN_INTACT")
+                        .param("status", "VERIFIED")
                         .with(as("READER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(1))
-                .andExpect(jsonPath("$.items[0].status").value("CHAIN_INTACT"));
+                .andExpect(jsonPath("$.items[0].status").value("VERIFIED"));
 
         mvc.perform(get("/api/v1/cairns").param("status", "REVOKED").with(as("READER")))
                 .andExpect(jsonPath("$.totalItems").value(0));
