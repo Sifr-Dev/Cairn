@@ -64,11 +64,6 @@ cairn:
     trust-forwarded-headers: ${CAIRN_TRUST_FORWARDED_HEADERS:false}
   cors:
     allowed-origins: ${CAIRN_CORS_ORIGINS:}
-  trust:
-    # STRICT rejects unsigned/legacy appends. LEGACY is an explicit migration
-    # window; it never makes a legacy row trusted. See docs/TRUST.md.
-    mode: ${CAIRN_TRUST_MODE:STRICT}
-    require-checkpoint-for-trusted: ${CAIRN_REQUIRE_CHECKPOINT:true}
 
 management:
   endpoints:
