@@ -10,8 +10,6 @@ Tamper-evident artifact provenance registry: immutable cairns, hash-chained atte
 
 **Languages:** English | [العربية](README.ar.md)
 
-Negative — SIFR Engineering Renaissance
-
 ## What it is
 
 Cairn is an HTTP service that records where a build artifact came from. A cairn is an
@@ -24,6 +22,11 @@ chain from stored bytes and point at the exact link that no longer matches.
 It is a registry, not a build system and not a transparency log. It stores evidence
 and makes modification detectable; it does not execute builds and it does not publish
 to a public append-only log.
+
+Important limits: signatures are recorded but not cryptographically verified, so a
+`VERIFIED` result means the chain is intact, not that a trusted builder signed it.
+Someone who can rewrite the whole chain and its head hash can forge a self-consistent
+history.
 
 ## Current capabilities
 
@@ -184,7 +187,7 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `detail`,
 
 ## Verification
 
-Run on this machine, JDK 27.0.1.1 (Arch OpenJDK), Maven 3.10.0:
+On my machine (JDK 27.0.1.1, Maven 3.10.0):
 
 ```sh
 $ mvn -B verify
@@ -194,38 +197,9 @@ $ mvn -B verify
 [INFO] BUILD SUCCESS
 ```
 
-Coverage of the required areas, by test class:
-
-| Area | Tests | Class |
-|---|---|---|
-| canonical JSON and hashing | 9 + 13 | `CanonicalJsonTest`, `ChainHasherTest` |
-| chain integrity and tampering | 12 | `ChainVerifierTest` |
-| ETag semantics | 7 | `ETagsTest` |
-| HTTP contract (CRUD, 304, 412, 428, 400, 405, 415, 413) | 16 | `CairnCrudApiTest` |
-| append/verify/revoke behaviour | 12 | `AttestationChainApiTest` |
-| queries and pagination | 7 | `CairnQueryApiTest` |
-| authorisation matrix and 401/403 | 11 | `SecurityMatrixTest` |
-| token issuance and decoding | 6 | `TokenApiTest` |
-| rate limiting | 3 | `RateLimitTest` |
-| CORS | 2 | `CorsTest` |
-| actuator, metrics, tracing | 6 | `ActuatorTest` |
-| OpenAPI contract | 3 | `OpenApiContractTest` |
-| persistence, uniqueness, optimistic locking | 8 | `CairnRepositoryTest` |
-| service behaviour | 15 | `CairnServiceTest` |
-| security plumbing | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`, `CorrelationIdFilterTest`, `ProductionSafetyCheckTest` |
-
-The four skipped integration tests are `PostgresContainerIT` (3 tests, Testcontainers)
-and `PostgresServiceIT` (1 test, environment-provided PostgreSQL). **Docker is not
-installed on this machine** (`docker: command not found`), so they skipped locally. The
-`local` profile run above executed against H2 in PostgreSQL mode with the same Flyway
-migration.
-
-CI (GitHub Actions, run
-[46175002103](https://github.com/Sifr-Dev/Cairn/actions/runs/46175002103)) executed them
-for real: the `verify` job ran 145 unit/API tests plus 3 Testcontainers tests against
-`postgres:17-alpine` with zero skips; the `postgres` job ran `PostgresServiceIT` against
-a PostgreSQL 17 service container; and the `container` job built the multi-stage image
-(`naming to docker.io/library/cairn:ci done`).
+The per-class breakdown, the reason the four PostgreSQL integration tests skip
+locally, and the CI jobs that run them against a real server are in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Architecture
 
@@ -264,8 +238,6 @@ prove). Arabic editions: [`docs/ar/OPERATIONS.md`](docs/ar/OPERATIONS.md) and
 
 ## Limitations
 
-These are real, not roadmap items disguised as caveats.
-
 1. **Signatures are recorded, not verified.** The registry validates the signature
    envelope (key id characters, algorithm allow-list, encoding) and binds it into the
    chain, but there is no key registry and no cryptographic verification of signature
@@ -297,7 +269,7 @@ These are real, not roadmap items disguised as caveats.
 9. **Single-region, single-writer service.** There is no replication, leader election or
    cross-region conflict handling; correctness relies on one PostgreSQL primary.
 
-## Roadmap (NOT IMPLEMENTED)
+## What it does not do
 
 None of the following exists in this repository today:
 
