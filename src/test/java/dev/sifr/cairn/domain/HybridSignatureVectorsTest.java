@@ -56,20 +56,46 @@ class HybridSignatureVectorsTest {
     @Test
     void nistAcvpMlDsa65PositiveVectorVerifies() throws Exception {
         JsonNode vector = vector("vectors/mldsa65-sigver-positive.json");
+        assertVectorShape(vector);
         assertThat(HybridSignatureVerifier.verifyMlDsa(
                 HEX.parseHex(vector.get("pk").stringValue()),
                 HEX.parseHex(vector.get("message").stringValue()),
-                HEX.parseHex(vector.get("signature").stringValue()))).isTrue();
+                HEX.parseHex(vector.get("signature").stringValue()),
+                HEX.parseHex(vector.get("context").stringValue()))).isTrue();
+        // The same material must not verify under the empty context the registry
+        // uses, which is why the ACVP context is part of the vector.
+        assertThat(HybridSignatureVerifier.verifyMlDsa(
+                HEX.parseHex(vector.get("pk").stringValue()),
+                HEX.parseHex(vector.get("message").stringValue()),
+                HEX.parseHex(vector.get("signature").stringValue()))).isFalse();
     }
 
     @Test
     void nistAcvpMlDsa65NegativeVectorIsRejected() throws Exception {
         JsonNode vector = vector("vectors/mldsa65-sigver-negative.json");
         assertThat(vector.get("testPassed").booleanValue()).isFalse();
+        assertVectorShape(vector);
         assertThat(HybridSignatureVerifier.verifyMlDsa(
                 HEX.parseHex(vector.get("pk").stringValue()),
                 HEX.parseHex(vector.get("message").stringValue()),
-                HEX.parseHex(vector.get("signature").stringValue()))).isFalse();
+                HEX.parseHex(vector.get("signature").stringValue()),
+                HEX.parseHex(vector.get("context").stringValue()))).isFalse();
+    }
+
+    /**
+     * The ACVP case is a pure, external, non-pre-hashed ML-DSA-65 verification
+     * with a context string. Asserting the metadata keeps a future vector swap
+     * from silently changing the signing mode under the same test name.
+     */
+    private static void assertVectorShape(JsonNode vector) {
+        assertThat(vector.get("parameterSet").stringValue()).isEqualTo("ML-DSA-65");
+        assertThat(vector.get("signatureInterface").stringValue()).isEqualTo("external");
+        assertThat(vector.get("preHash").stringValue()).isEqualTo("pure");
+        assertThat(vector.get("context").stringValue()).isNotEmpty();
+        assertThat(HEX.parseHex(vector.get("pk").stringValue()))
+                .hasSize(HybridSignatureVerifier.ML_DSA_65_PUBLIC_KEY_BYTES);
+        assertThat(HEX.parseHex(vector.get("signature").stringValue()))
+                .hasSize(HybridSignatureVerifier.ML_DSA_65_SIGNATURE_BYTES);
     }
 
     @Test
