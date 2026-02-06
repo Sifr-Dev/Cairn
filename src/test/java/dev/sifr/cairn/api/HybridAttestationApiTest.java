@@ -30,6 +30,9 @@ import tools.jackson.databind.JsonNode;
 @TestPropertySource(properties = "cairn.trust.mode=STRICT")
 class HybridAttestationApiTest extends AbstractApiTest {
 
+    /** The note is part of the signed statement, so signer and request must agree on it. */
+    private static final String SIGNED_NOTE = "built in CI";
+
     @Test
     void signedAppendIsSignatureVerifiedButNotTrustedWithoutCheckpoint() throws Exception {
         String cairn = createCairn("pkg:maven/org.example/signed@1.0.0", DIGEST_A);
@@ -246,7 +249,7 @@ class HybridAttestationApiTest extends AbstractApiTest {
     private SignatureEnvelope envelope(String cairn, TestBuilder builder, String predicate) throws org.bouncycastle.crypto.CryptoException {
         String canonical = CanonicalJson.write(readTree(predicate));
         return builder.keys().attestationEnvelope(UUID.fromString(cairn), builder.name(), "BUILD",
-                canonical, "built in CI");
+                canonical, SIGNED_NOTE);
     }
 
     private JsonNode readTree(String json) {
@@ -262,7 +265,8 @@ class HybridAttestationApiTest extends AbstractApiTest {
                 .content("""
                         {"kind":"BUILD","builder":"%s","predicate":{"a":1},
                          "signatures":[{"keyId":"%s","version":2,"suite":"hybrid-ml-dsa-65+ed25519",
-                                        "payloadDigest":"%s","mlDsa":"%s","ed25519":"%s"}]}
-                        """.formatted(builderName, keyId, payloadDigest, mlDsa, ed25519)));
+                                        "payloadDigest":"%s","mlDsa":"%s","ed25519":"%s"}],
+                         "note":"%s"}
+                        """.formatted(builderName, keyId, payloadDigest, mlDsa, ed25519, SIGNED_NOTE)));
     }
 }
