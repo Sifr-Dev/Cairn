@@ -4,8 +4,11 @@ import dev.sifr.cairn.api.dto.AttestationResponse;
 import dev.sifr.cairn.api.dto.SignatureRequest;
 import dev.sifr.cairn.domain.AttestationTrust;
 import dev.sifr.cairn.domain.Signature;
+import dev.sifr.cairn.domain.SignatureCheck;
 import dev.sifr.cairn.domain.SignatureEnvelope;
+import dev.sifr.cairn.domain.SignatureSuite;
 import dev.sifr.cairn.persistence.Attestation;
+import dev.sifr.cairn.service.InvalidSignatureException;
 import dev.sifr.cairn.service.SignatureTrustService;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,10 +67,27 @@ public class ApiMapper {
                 if (request.version() != SignatureEnvelope.HYBRID_VERSION) {
                     throw new IllegalArgumentException("unsupported signature envelope version");
                 }
-                if (request.suite() == null || request.payloadDigest() == null
-                        || request.mlDsa() == null || request.ed25519() == null) {
-                    throw new IllegalArgumentException(
-                            "version 2 requires suite, payloadDigest, mlDsa and ed25519");
+                if (request.suite() == null || request.payloadDigest() == null) {
+                    throw new IllegalArgumentException("version 2 requires suite and payloadDigest");
+                }
+                // The declared suite is part of what the client asserts. Dropping it
+                // would store a statement that names an algorithm this build does not
+                // implement as if it were a verified hybrid statement.
+                SignatureSuite suite = SignatureSuite.fromWire(request.suite())
+                        .orElseThrow(() -> new InvalidSignatureException(
+                                SignatureCheck.Status.UNKNOWN_ALGORITHM, request.keyId(),
+                                "unsupported signature suite: " + request.suite()));
+                if (suite != SignatureSuite.HYBRID_ML_DSA_65_ED25519) {
+                    throw new InvalidSignatureException(SignatureCheck.Status.UNKNOWN_ALGORITHM,
+                            request.keyId(), "only the hybrid ML-DSA-65 + Ed25519 suite is supported");
+                }
+                // A hybrid envelope that carries only one component is a downgrade
+                // attempt, not a malformed document: report it as a signature failure
+                // so the client sees the reason instead of a generic validation error.
+                if (request.mlDsa() == null || request.mlDsa().isBlank()
+                        || request.ed25519() == null || request.ed25519().isBlank()) {
+                    throw new InvalidSignatureException(SignatureCheck.Status.STRIPPED_HYBRID,
+                            request.keyId(), "hybrid suite requires both ML-DSA-65 and Ed25519 signatures");
                 }
                 envelopes.add(SignatureEnvelope.hybrid(request.keyId(), request.payloadDigest(),
                         request.mlDsa(), request.ed25519()));

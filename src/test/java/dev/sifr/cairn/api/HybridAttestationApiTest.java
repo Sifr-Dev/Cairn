@@ -175,7 +175,9 @@ class HybridAttestationApiTest extends AbstractApiTest {
                                  "signatures":[{"keyId":"%s","version":2,
                                  "suite":"hybrid-ml-dsa-65+ed25519","payloadDigest":"%s","mlDsa":"%s"}]}
                                 """.formatted(builder.name(), good.keyId(), good.payloadDigest(), good.mlDsa())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.type").value("https://cairn.dev/problems/invalid-signature"))
+                .andExpect(jsonPath("$.signatureStatus").value("STRIPPED_HYBRID"));
 
         mvc.perform(post("/api/v1/cairns/{id}/attestations", cairn)
                         .with(as("ATTESTOR"))
@@ -187,7 +189,9 @@ class HybridAttestationApiTest extends AbstractApiTest {
                                  "suite":"ml-dsa-65","payloadDigest":"%s","mlDsa":"%s","ed25519":"%s"}]}
                                 """.formatted(builder.name(), good.keyId(), good.payloadDigest(),
                                 good.mlDsa(), good.ed25519())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.type").value("https://cairn.dev/problems/invalid-signature"))
+                .andExpect(jsonPath("$.signatureStatus").value("UNKNOWN_ALGORITHM"));
     }
 
     @Test
