@@ -1,5 +1,6 @@
 package dev.sifr.cairn.service;
 
+import dev.sifr.cairn.config.TrustProperties;
 import dev.sifr.cairn.domain.AttestationTrust;
 import dev.sifr.cairn.domain.CheckpointState;
 import dev.sifr.cairn.domain.CheckpointVerification;
@@ -43,10 +44,13 @@ public class SignatureTrustService {
 
     private final BuilderService builders;
     private final CairnCheckpointRepository checkpoints;
+    private final TrustProperties trustProperties;
 
-    public SignatureTrustService(BuilderService builders, CairnCheckpointRepository checkpoints) {
+    public SignatureTrustService(BuilderService builders, CairnCheckpointRepository checkpoints,
+                                 TrustProperties trustProperties) {
         this.builders = builders;
         this.checkpoints = checkpoints;
+        this.trustProperties = trustProperties;
     }
 
     @Transactional(readOnly = true)
@@ -93,8 +97,7 @@ public class SignatureTrustService {
             trustState = TrustState.DISTRUSTED;
         } else if (entries.isEmpty()) {
             trustState = TrustState.UNVERIFIED;
-        } else if (signatureState == SignatureState.SIGNATURE_VERIFIED
-                && checkpointState == CheckpointState.CHECKPOINT_VERIFIED) {
+        } else if (signatureState == SignatureState.SIGNATURE_VERIFIED && checkpointSatisfied(checkpointState)) {
             trustState = TrustState.TRUSTED;
         } else {
             trustState = TrustState.CHAIN_ONLY;
@@ -102,6 +105,18 @@ public class SignatureTrustService {
 
         return new TrustReport(signatureState, trustState, checkpointState, signedEntries,
                 legacyEntries, unsignedEntries, attestations, allFailures, checkpoint);
+    }
+
+    /**
+     * A checkpoint is what keeps the registry from attesting to its own history, so it
+     * is required by default. {@code cairn.trust.require-checkpoint-for-trusted=false}
+     * is an explicit opt out for deployments that anchor the head somewhere else.
+     */
+    private boolean checkpointSatisfied(CheckpointState state) {
+        if (state == CheckpointState.CHECKPOINT_VERIFIED) {
+            return true;
+        }
+        return !trustProperties.requireCheckpointForTrusted() && state == CheckpointState.CHECKPOINT_MISSING;
     }
 
     /** Evaluation for a single attestation, used by the read API. */
