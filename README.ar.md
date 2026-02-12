@@ -14,8 +14,6 @@
 
 **اللغات:** [English](README.md) | العربية
 
-Negative — SIFR Engineering Renaissance
-
 ## ما هو Cairn
 
 Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ cairn هو ترويسة (header)
@@ -33,6 +31,11 @@ RFC 8032 على بصمة SHA-512 مفصولة النطاق للبيان القا
 هذا سجلّ (registry)، وليس نظام بناء ولا سجل شفافية (transparency log). يخزّن
 الأدلة ويجعل التعديل قابلًا للكشف؛ لا ينفّذ عمليات بناء ولا ينشر إلى سجل عام
 append-only.
+
+حدود مهمة: التوقيع المتحقق منه يثبت أي مفتاح مسجّل وقّع البيان، لا أن الباني كان
+صادقًا؛ والنشر الذي يضبط `cairn.trust.require-checkpoint-for-trusted=false` يتخلى عن
+كشف إعادة الصياغة الكاملة. حالات الثقة وما يثبته كل منها في
+[`docs/ar/TRUST.md`](docs/ar/TRUST.md).
 
 ## القدرات الحالية
 
@@ -75,8 +78,12 @@ append-only.
 - **نقاط تحقق موقّعة خارجيًا.** يعيد `GET .../checkpoint` البيان القانوني والبصمة
   لنقطة التحقق التالية؛ ويتحقق `POST .../checkpoints` من توقيع هجين عليها ويحفظها. لا
   يكون الـ cairn بـ `TRUSTED` إلا إذا تحققت توقيعاته وطابقت آخر نقطة تحقق الرأس
-  الحالي؛ وإلا فالحالة `CHAIN_ONLY` أو حالة عدم ثقة صريحة. `CheckpointApiTest` (6)،
-  `SignaturePayloadTest` (4)، `SignatureEnvelopeTest` (8).
+  الحالي؛ وإلا فالحالة `CHAIN_ONLY` أو حالة عدم ثقة صريحة. والشرط في
+  `TrustProperties.requireCheckpointForTrusted` ومفعّل افتراضيًا، و
+  `cairn.trust.require-checkpoint-for-trusted=false` هو الإلغاء الصريح لنشر يثبّت
+  الرأس في مكان آخر. `CheckpointApiTest` (6)،
+  `HybridTrustWithoutCheckpointApiTest` (1)، `SignaturePayloadTest` (4)،
+  `SignatureEnvelopeTest` (8).
 - **كتابات وقراءات مشروطة.** يتطلب `POST .../attestations` ترويسة `If-Match`
   تحمل ETag الحالي للـ cairn (`428` عند غيابها، و`412` مع ETag الحالي عند
   التقادم، و`400` عند صيغة غير صالحة). ويدعم `GET` الترويسة `If-None-Match`
@@ -289,49 +296,21 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 
 ## التحقق
 
-شُغِّل على هذه الآلة، JDK 27.0.1.1 (Arch OpenJDK)، Maven 3.10.0، وDocker متاح:
+على جهازي (JDK 27.0.1.1، Maven 3.10.0، وDocker متاح):
 
 ```sh
 $ mvn -B clean verify
 ...
-[INFO] Tests run: 190, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
+[INFO] Tests run: 191, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0       # failsafe: Testcontainers
 [WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1    # PostgresServiceIT، يحتاج CAIRN_IT_PG_URL
 [INFO] BUILD SUCCESS
 ```
 
-تغطية المجالات المطلوبة حسب صنف الاختبار:
-
-| المجال | الاختبارات | الصنف |
-|---|---|---|
-| JSON القانوني والتجزئة | 9 + 13 | `CanonicalJsonTest`، `ChainHasherTest` |
-| سلامة السلسلة والعبث | 12 | `ChainVerifierTest` |
-| دلالات ETag | 7 | `ETagsTest` |
-| عقد HTTP (CRUD، 304، 412، 428، 400، 405، 415، 413) | 16 | `CairnCrudApiTest` |
-| سلوك الإلحاق/التحقق/الإبطال | 12 | `AttestationChainApiTest` |
-| الاستعلامات والتقسيم | 7 | `CairnQueryApiTest` |
-| مصفوفة التصريح و401/403 | 11 | `SecurityMatrixTest` |
-| إصدار الرموز وفكّها | 6 | `TokenApiTest` |
-| تحديد المعدل | 3 | `RateLimitTest` |
-| CORS | 2 | `CorsTest` |
-| actuator والمقاييس والتتبّع | 6 | `ActuatorTest` |
-| عقد OpenAPI | 3 | `OpenApiContractTest` |
-| الاستمرارية والفرادة والقفل المتفائل | 8 | `CairnRepositoryTest` |
-| سلوك الخدمة | 15 | `CairnServiceTest` |
-| التحقق من التوقيع الهجين | 10 + 4 + 8 | `HybridSignatureVerifierTest`، `HybridSignatureVectorsTest`، `HybridAttestationApiTest` |
-| البيانات والمظاريف | 4 + 8 | `SignaturePayloadTest`، `SignatureEnvelopeTest` |
-| البانون ودورة حياة المفاتيح | 5 | `BuilderApiTest` |
-| نقاط التحقق | 6 | `CheckpointApiTest` |
-| سباكة الأمان | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`، `CorrelationIdFilterTest`، `ProductionSafetyCheckTest` |
-
-اختبارات Testcontainers الثلاثة جرت على `postgres:17-alpine`. ويُتخطّى
-`PostgresServiceIT` ما لم يُضبط `CAIRN_IT_PG_URL`؛ وقد نجح أيضًا على نسخة
-`postgres:17-alpine` محلية، وهو ما تفعله وظيفة `postgres` في CI. ووظيفة `verify` في
-CI تشغّل الأمر نفسه `mvn -B clean verify` وتنفّذ اختبارات الحاوية على runner لديه
-Docker.
-
-تشمل اختبارات التوقيع حالتَي NIST ACVP ML-DSA-65 `sigVer` المنشورتين
-(`usnistgov/ACVP-Server`، tcId 43 وtcId 31) والاختبار 1 من RFC 8032 لـ Ed25519.
+تفصيل الاختبارات حسب الصنف، ومتجهات ML-DSA-65 المنشورة التي تستخدمها اختبارات
+التوقيع، وسبب تخطّي `PostgresServiceIT` ما لم يُضبط `CAIRN_IT_PG_URL`، ومهام CI التي
+تشغّل اختبارات التكامل على خادم حقيقي، في
+[docs/ar/VERIFICATION.md](docs/ar/VERIFICATION.md).
 
 ## البنية
 
@@ -377,8 +356,6 @@ dev.sifr.cairn
 
 ## القيود
 
-هذه قيود حقيقية، وليست بنود خارطة طريق متنكّرة في صورة تحفّظات.
-
 1. **الثقة تنتهي عند المفاتيح المسجّلة.** يثبت التحقق أن البيان وُقّع بمفتاح سجّله
    `ADMIN` لذلك الباني، وأن المكوّنين تحقّقا، وأن المفتاح كان نشطًا وقت البيان. ولا
    يثبت أن الباني كان صادقًا، ولا أن المفتاح بقي حيث هُيّئ، ولا أن المسند يصف ما حدث
@@ -389,7 +366,8 @@ dev.sifr.cairn
    `ChainVerifierTest#fullyReforgedChainIsInternallyConsistent` يوثّق هذا عمدًا.
    طبقة نقاط التحقق هي التخفيف: نقطة تحقق موقّعة خارجيًا تحوّل إعادة الصياغة إلى عدم
    تطابق في الرأس، لكن فقط إذا حفظ المدقّق نقطة التحقق خارج قاعدة البيانات وتحقق منها
-   هناك. ودون نقطة تحقق لا يعرض الـ cairn الحالة `TRUSTED` أبدًا.
+   هناك. ودون نقطة تحقق، مع بقاء الشرط على وضعه الافتراضي، لا يعرض الـ cairn الحالة
+   `TRUSTED` أبدًا.
 3. **المُصدِر المضمَّن للتشغيل المكتفي بذاته.** رموز HS256 تصدرها الخدمة من
    أسرار العملاء المضبوطة. هذا مناسب للعروض والاختبارات، لكن النشر الإنتاجي
    ينبغي أن يستخدم مزوّد OIDC خارجيًا بمفاتيح غير متماثلة؛ وحينها يُزال endpoint
@@ -413,7 +391,7 @@ dev.sifr.cairn
     ورفع هذا الإصدار تغيير متعمد لجذر الثقة، والسجل يتحقق فقط: يُقبل التوقيع الحتمي
     والعشوائي معًا لأن FIPS 204 يسمح بكليهما.
 
-## خارطة الطريق (غير منفَّذ)
+## ما لا يفعله
 
 لا شيء مما يلي موجود في هذا المستودع اليوم:
 
@@ -423,7 +401,6 @@ dev.sifr.cairn
 - تحديد معدل موزّع (Redis أو على مستوى البوابة)؛
 - نطاقات تصريح لكل subject وعزل المستأجرين؛
 - سياسات احتفاظ وتنقيح وحجز قانوني؛
-- محوّل نشر إلى سجل شفافية (Rekor أو سجل داخلي)؛
 - قياسات حمل وsoak وحقن أخطاء؛
 - ملفات Kubernetes أو Helm.
 
@@ -457,6 +434,7 @@ dev.sifr.cairn
 - [طبقة الثقة بالعربية](docs/ar/TRUST.md) — [English](docs/TRUST.md)
 - [دليل التشغيل بالعربية](docs/ar/OPERATIONS.md) — [English](docs/OPERATIONS.md)
 - [نموذج التهديد بالعربية](docs/ar/THREAT-MODEL.md) — [English](docs/THREAT-MODEL.md)
+- [التحقق بالعربية](docs/ar/VERIFICATION.md) — [English](docs/VERIFICATION.md)
 - [عقد OpenAPI](openapi.json)
 - [سياسة الأمان](SECURITY.md)
 - [الترخيص](LICENSE)
