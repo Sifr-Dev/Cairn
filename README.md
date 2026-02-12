@@ -10,8 +10,6 @@ Tamper-evident artifact provenance registry: immutable cairns, hash-chained atte
 
 **Languages:** English | [العربية](README.ar.md)
 
-Negative — SIFR Engineering Renaissance
-
 ## What it is
 
 Cairn is an HTTP service that records where a build artifact came from. A cairn is an
@@ -29,6 +27,12 @@ verification reports chain integrity and signer trust separately.
 It is a registry, not a build system and not a transparency log. It stores evidence
 and makes modification detectable; it does not execute builds and it does not publish
 to a public append-only log.
+
+Important limits: a verified signature proves which registered key signed a statement,
+not that the builder was honest, and a deployment that sets
+`cairn.trust.require-checkpoint-for-trusted=false` gives up detection of a full
+re-forge. The trust states and what each one proves are in
+[`docs/TRUST.md`](docs/TRUST.md).
 
 ## Current capabilities
 
@@ -73,8 +77,12 @@ exercises it.
   statement and digest of the next checkpoint; `POST .../checkpoints` verifies a hybrid
   signature over it and records it. A cairn is `TRUSTED` only when its signatures
   verify and the latest checkpoint matches the current head; otherwise the state is
-  `CHAIN_ONLY` or an explicit distrust state. `CheckpointApiTest` (6),
-  `SignaturePayloadTest` (4), `SignatureEnvelopeTest` (8).
+  `CHAIN_ONLY` or an explicit distrust state. The requirement lives in
+  `TrustProperties.requireCheckpointForTrusted`, is on by default, and
+  `cairn.trust.require-checkpoint-for-trusted=false` is the explicit opt-out for a
+  deployment that anchors the head elsewhere. `CheckpointApiTest` (6),
+  `HybridTrustWithoutCheckpointApiTest` (1), `SignaturePayloadTest` (4),
+  `SignatureEnvelopeTest` (8).
 - **Conditional writes and reads.** `POST .../attestations` requires `If-Match` with
   the cairn's current ETag (`428` when missing, `412` plus the current ETag when stale,
   `400` when malformed). `GET` supports `If-None-Match` and returns `304`. The ETag is
@@ -250,49 +258,21 @@ Errors are `application/problem+json` with `type`, `title`, `status`, `detail`,
 
 ## Verification
 
-Run on this machine, JDK 27.0.1.1 (Arch OpenJDK), Maven 3.10.0, Docker available:
+On my machine (JDK 27.0.1.1, Maven 3.10.0, Docker available):
 
 ```sh
 $ mvn -B clean verify
 ...
-[INFO] Tests run: 190, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
+[INFO] Tests run: 191, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0       # failsafe: Testcontainers
 [WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1    # PostgresServiceIT, needs CAIRN_IT_PG_URL
 [INFO] BUILD SUCCESS
 ```
 
-Coverage of the required areas, by test class:
-
-| Area | Tests | Class |
-|---|---|---|
-| canonical JSON and hashing | 9 + 13 | `CanonicalJsonTest`, `ChainHasherTest` |
-| chain integrity and tampering | 12 | `ChainVerifierTest` |
-| ETag semantics | 7 | `ETagsTest` |
-| HTTP contract (CRUD, 304, 412, 428, 400, 405, 415, 413) | 16 | `CairnCrudApiTest` |
-| append/verify/revoke behaviour | 12 | `AttestationChainApiTest` |
-| queries and pagination | 7 | `CairnQueryApiTest` |
-| authorisation matrix and 401/403 | 11 | `SecurityMatrixTest` |
-| token issuance and decoding | 6 | `TokenApiTest` |
-| rate limiting | 3 | `RateLimitTest` |
-| CORS | 2 | `CorsTest` |
-| actuator, metrics, tracing | 6 | `ActuatorTest` |
-| OpenAPI contract | 3 | `OpenApiContractTest` |
-| persistence, uniqueness, optimistic locking | 8 | `CairnRepositoryTest` |
-| service behaviour | 15 | `CairnServiceTest` |
-| hybrid signature verification | 10 + 4 + 8 | `HybridSignatureVerifierTest`, `HybridSignatureVectorsTest`, `HybridAttestationApiTest` |
-| statements and envelopes | 4 + 8 | `SignaturePayloadTest`, `SignatureEnvelopeTest` |
-| builders and key lifecycle | 5 | `BuilderApiTest` |
-| checkpoints | 6 | `CheckpointApiTest` |
-| security plumbing | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`, `CorrelationIdFilterTest`, `ProductionSafetyCheckTest` |
-
-The three Testcontainers tests ran against `postgres:17-alpine`. `PostgresServiceIT` is
-skipped unless `CAIRN_IT_PG_URL` is set; run against a local `postgres:17-alpine`
-instance it passes as well, which is what the `postgres` CI job does. The `verify` CI
-job runs the same `mvn -B clean verify` and exercises the container tests on a runner
-with Docker.
-
-The signature tests include two published NIST ACVP ML-DSA-65 `sigVer` cases
-(`usnistgov/ACVP-Server`, tcId 43 and tcId 31) and RFC 8032 Ed25519 test 1.
+The per-class breakdown, the published ML-DSA-65 vectors used by the signature
+tests, the reason `PostgresServiceIT` skips without `CAIRN_IT_PG_URL`, and the CI jobs
+that run the integration tests against a real server are in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Architecture
 
@@ -340,8 +320,6 @@ what it does not). Arabic editions: [`docs/ar/TRUST.md`](docs/ar/TRUST.md),
 
 ## Limitations
 
-These are real, not roadmap items disguised as caveats.
-
 1. **Trust ends at the registered keys.** Verification proves that a statement was
    signed by a key an `ADMIN` registered for that builder, that both components verify
    and that the key was active when the statement was made. It cannot prove that the
@@ -354,8 +332,8 @@ These are real, not roadmap items disguised as caveats.
    chain. `ChainVerifierTest#fullyReforgedChainIsInternallyConsistent` documents this
    deliberately. The checkpoint layer is the mitigation: an externally signed checkpoint
    turns a re-forge into a head mismatch, but only if the verifier keeps that checkpoint
-   outside the database and checks it there. Without a checkpoint a cairn never reports
-   `TRUSTED`.
+   outside the database and checks it there. Without a checkpoint, with the requirement
+   at its default, a cairn never reports `TRUSTED`.
 3. **The embedded issuer is for self-contained operation.** HS256 tokens are minted by
    the service from configured client secrets. That is convenient for demos and tests
    but a production deployment should use an external OIDC provider with asymmetric
@@ -380,7 +358,7 @@ These are real, not roadmap items disguised as caveats.
     the registry only verifies: deterministic and hedged signatures are both accepted,
     because FIPS 204 permits either.
 
-## Roadmap (NOT IMPLEMENTED)
+## What it does not do
 
 None of the following exists in this repository today:
 
@@ -391,7 +369,6 @@ None of the following exists in this repository today:
 - distributed rate limiting (Redis or gateway-level);
 - per-subject authorization scopes and tenant isolation;
 - retention, redaction and legal-hold policies;
-- a transparency-log publication adapter (Rekor or an internal log);
 - load, soak and failure-injection benchmarks;
 - Kubernetes manifests or Helm charts.
 
