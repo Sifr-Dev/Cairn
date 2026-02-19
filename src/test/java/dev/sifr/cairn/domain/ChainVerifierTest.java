@@ -28,7 +28,7 @@ class ChainVerifierTest {
     void intactChainIsValid() {
         Fixture fixture = chain("{\"a\":1}", "{\"b\":2}", "{\"c\":3}");
         VerificationReport report = ChainVerifier.verify(fixture.header(), fixture.entries());
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
         assertThat(report.failures()).isEmpty();
         assertThat(report.entriesChecked()).isEqualTo(3);
         assertThat(report.computedHeadHash()).isEqualTo(fixture.header().headHash());
@@ -42,7 +42,7 @@ class ChainVerifierTest {
         tampered.set(1, copy(second, "{\"artifact\":\"evil\"}", second.payloadDigest(), second.entryHash()));
 
         VerificationReport report = ChainVerifier.verify(fixture.header(), tampered);
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         // The entry hash binds the recorded payload *digest*, so a payload edit is
         // caught by the digest check even though the entry hash still recomputes.
         assertThat(report.failures()).extracting(ChainFailure::code)
@@ -57,7 +57,7 @@ class ChainVerifierTest {
         tampered.set(0, copy(first, first.payloadJson(), first.payloadDigest(), "0".repeat(64)));
 
         VerificationReport report = ChainVerifier.verify(fixture.header(), tampered);
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.ENTRY_HASH_MISMATCH,
                         ChainFailure.FailureCode.PREV_HASH_MISMATCH);
@@ -69,7 +69,7 @@ class ChainVerifierTest {
         List<ChainEntry> truncated = List.of(fixture.entries().get(0), fixture.entries().get(2));
 
         VerificationReport report = ChainVerifier.verify(fixture.header(), truncated);
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.SEQUENCE_GAP,
                         ChainFailure.FailureCode.PREV_HASH_MISMATCH,
@@ -83,7 +83,7 @@ class ChainVerifierTest {
                 fixture.entries().get(0), fixture.entries().get(2), fixture.entries().get(1));
 
         VerificationReport report = ChainVerifier.verify(fixture.header(), reordered);
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.SEQUENCE_GAP, ChainFailure.FailureCode.PREV_HASH_MISMATCH);
     }
@@ -96,7 +96,7 @@ class ChainVerifierTest {
         extended.add(extra);
 
         VerificationReport report = ChainVerifier.verify(fixture.header(), extended);
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.HEAD_MISMATCH, ChainFailure.FailureCode.COUNT_MISMATCH);
     }
@@ -108,7 +108,7 @@ class ChainVerifierTest {
                 fixture.header().attestationCount());
 
         VerificationReport report = ChainVerifier.verify(forged, fixture.entries());
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.HEAD_MISMATCH);
     }
@@ -120,7 +120,7 @@ class ChainVerifierTest {
                 fixture.header().headHash(), fixture.header().attestationCount());
 
         VerificationReport report = ChainVerifier.verify(forged, fixture.entries());
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
         assertThat(report.failures()).extracting(ChainFailure::code)
                 .contains(ChainFailure.FailureCode.GENESIS_MISMATCH);
     }
@@ -144,16 +144,16 @@ class ChainVerifierTest {
     }
 
     /**
-     * Documents the boundary of the guarantee: an attacker who can rewrite every
-     * entry, the count and the head can produce a self-consistent chain. Detecting
-     * that requires an external signature over the head, which this registry does
-     * not implement. See docs/THREAT-MODEL.md.
+     * Documents the boundary of hash chaining alone: an attacker who can rewrite
+     * every entry, the count and the head can produce a self-consistent chain.
+     * The trust layer detects this only when a signed checkpoint exists outside
+     * the rewritten chain; see {@code CheckpointApiTest} and docs/TRUST.md.
      */
     @Test
     void fullyReforgedChainIsInternallyConsistent() {
         Fixture forged = chain("{\"forged\":true}", "{\"forged\":\"also\"}");
         VerificationReport report = ChainVerifier.verify(forged.header(), forged.entries());
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
     }
 
     private static Fixture chain(String... payloads) {
