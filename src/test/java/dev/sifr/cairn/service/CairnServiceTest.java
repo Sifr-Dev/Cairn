@@ -7,7 +7,9 @@ import dev.sifr.cairn.domain.AttestationKind;
 import dev.sifr.cairn.domain.CairnStatus;
 import dev.sifr.cairn.domain.ChainHasher;
 import dev.sifr.cairn.domain.Signature;
+import dev.sifr.cairn.domain.SignatureEnvelope;
 import dev.sifr.cairn.domain.VerificationReport;
+import dev.sifr.cairn.domain.CairnVerificationReport;
 import dev.sifr.cairn.persistence.Attestation;
 import dev.sifr.cairn.persistence.Cairn;
 import jakarta.persistence.EntityManager;
@@ -46,6 +48,7 @@ class CairnServiceTest {
 
     @BeforeEach
     void reset() {
+        jdbc.execute("DELETE FROM cairn_checkpoint");
         jdbc.execute("DELETE FROM attestation");
         jdbc.execute("DELETE FROM cairn");
     }
@@ -57,7 +60,7 @@ class CairnServiceTest {
 
     private AppendAttestationCommand command(String json) {
         return new AppendAttestationCommand(AttestationKind.BUILD, "builder-1", mapper.readTree(json),
-                List.of(new Signature("key-1", "ed25519", "c2ln")), "note");
+                List.of(SignatureEnvelope.legacy(new Signature("key-1", "ed25519", "c2ln"))), "note");
     }
 
     @Test
@@ -143,17 +146,17 @@ class CairnServiceTest {
     }
 
     @Test
-    void verifyMarksCairnVerifiedAndRecordsVerifier() {
+    void verifyMarksCairnChainIntactAndRecordsVerifier() {
         Cairn cairn = create();
         service.append(cairn.getId(), command("{\"a\":1}"), 0, "attestor");
 
-        VerificationReport report = service.verify(cairn.getId(), "auditor");
+        CairnVerificationReport report = service.verify(cairn.getId(), "auditor");
 
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
-        assertThat(report.failures()).isEmpty();
-        assertThat(report.entriesChecked()).isEqualTo(1);
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
+        assertThat(report.chain().failures()).isEmpty();
+        assertThat(report.chain().entriesChecked()).isEqualTo(1);
         Cairn reloaded = service.require(cairn.getId());
-        assertThat(reloaded.getStatus()).isEqualTo(CairnStatus.VERIFIED);
+        assertThat(reloaded.getStatus()).isEqualTo(CairnStatus.CHAIN_INTACT);
         assertThat(reloaded.getLastVerifiedBy()).isEqualTo("auditor");
         assertThat(reloaded.getLastVerifiedAt()).isNotNull();
     }
@@ -162,9 +165,9 @@ class CairnServiceTest {
     void verifyEmptyChainStaysUnverified() {
         Cairn cairn = create();
 
-        VerificationReport report = service.verify(cairn.getId(), "auditor");
+        CairnVerificationReport report = service.verify(cairn.getId(), "auditor");
 
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.EMPTY);
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.EMPTY);
         assertThat(service.require(cairn.getId()).getStatus()).isEqualTo(CairnStatus.UNVERIFIED);
     }
 
@@ -177,10 +180,10 @@ class CairnServiceTest {
                 "{\"artifact\":\"tampered\"}", cairn.getId());
         entityManager.clear();
 
-        VerificationReport report = service.verify(cairn.getId(), "auditor");
+        CairnVerificationReport report = service.verify(cairn.getId(), "auditor");
 
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
-        assertThat(report.failures()).extracting(dev.sifr.cairn.domain.ChainFailure::code)
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
+        assertThat(report.chain().failures()).extracting(dev.sifr.cairn.domain.ChainFailure::code)
                 .contains(dev.sifr.cairn.domain.ChainFailure.FailureCode.PAYLOAD_DIGEST_MISMATCH);
         assertThat(service.require(cairn.getId()).getStatus()).isEqualTo(CairnStatus.FAILED);
     }
@@ -194,8 +197,8 @@ class CairnServiceTest {
         assertThat(revoked.getStatus()).isEqualTo(CairnStatus.REVOKED);
         assertThat(revoked.getRevocationReason()).isEqualTo("producer retracted");
 
-        VerificationReport report = service.verify(cairn.getId(), "auditor");
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
+        CairnVerificationReport report = service.verify(cairn.getId(), "auditor");
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
         assertThat(service.require(cairn.getId()).getStatus()).isEqualTo(CairnStatus.REVOKED);
 
         assertThatThrownBy(() -> service.revoke(cairn.getId(), "again", "admin"))
@@ -210,7 +213,7 @@ class CairnServiceTest {
         service.create(new CreateCairnCommand("pkg:maven/org.example/other@2.0.0",
                 "sha256:" + "b".repeat(64), MEDIA, null), "test-attestor");
 
-        assertThat(service.search(null, null, CairnStatus.VERIFIED, PageRequest.of(0, 10)).getTotalElements())
+        assertThat(service.search(null, null, CairnStatus.CHAIN_INTACT, PageRequest.of(0, 10)).getTotalElements())
                 .isEqualTo(1);
         assertThat(service.search(null, null, null, PageRequest.of(0, 10)).getTotalElements()).isEqualTo(2);
         assertThat(service.search(null, DIGEST, null, PageRequest.of(0, 10)).getTotalElements()).isEqualTo(1);
@@ -225,7 +228,7 @@ class CairnServiceTest {
 
         assertThat(service.count()).isEqualTo(1);
         assertThat(service.attestationCount()).isEqualTo(2);
-        assertThat(service.countByStatus()).containsEntry("UNVERIFIED", 1L).containsEntry("VERIFIED", 0L);
+        assertThat(service.countByStatus()).containsEntry("UNVERIFIED", 1L).containsEntry("CHAIN_INTACT", 0L);
     }
 
     @Test

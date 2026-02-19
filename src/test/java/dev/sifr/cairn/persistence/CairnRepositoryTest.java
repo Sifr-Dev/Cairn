@@ -48,6 +48,7 @@ class CairnRepositoryTest {
 
     @BeforeEach
     void reset() {
+        jdbc.execute("DELETE FROM cairn_checkpoint");
         jdbc.execute("DELETE FROM attestation");
         jdbc.execute("DELETE FROM cairn");
     }
@@ -143,11 +144,11 @@ class CairnRepositoryTest {
     void specificationFiltersByStatusAndSubject() {
         Cairn verified = cairns.saveAndFlush(cairn("pkg:maven/org.example/app@1.0.0", "sha256:" + "a".repeat(64)));
         verified.append("f".repeat(64), Instant.now());
-        verified.recordVerification(CairnStatus.VERIFIED, "tester", Instant.now());
+        verified.recordVerification(CairnStatus.CHAIN_INTACT, "tester", Instant.now());
         cairns.saveAndFlush(verified);
         cairns.saveAndFlush(cairn("pkg:maven/org.example/other@2.0.0", "sha256:" + "b".repeat(64)));
 
-        Page<Cairn> page = cairns.findAll(CairnRepository.matching(null, null, CairnStatus.VERIFIED),
+        Page<Cairn> page = cairns.findAll(CairnRepository.matching(null, null, CairnStatus.CHAIN_INTACT),
                 PageRequest.of(0, 10));
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().getFirst().getSubject()).isEqualTo("pkg:maven/org.example/app@1.0.0");

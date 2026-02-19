@@ -2,13 +2,14 @@ package dev.sifr.cairn.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.sifr.cairn.domain.AttestationKind;
+import dev.sifr.cairn.domain.CairnVerificationReport;
+import dev.sifr.cairn.domain.SignatureState;
 import dev.sifr.cairn.domain.VerificationReport;
 import dev.sifr.cairn.persistence.Cairn;
-import dev.sifr.cairn.service.AppendAttestationCommand;
+import dev.sifr.cairn.service.BuilderService;
 import dev.sifr.cairn.service.CairnService;
 import dev.sifr.cairn.service.CreateCairnCommand;
-import java.util.List;
+import dev.sifr.cairn.support.HybridRegistryFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,25 +41,29 @@ class PostgresServiceIT {
     private CairnService service;
 
     @Autowired
+    private BuilderService builders;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
     private JsonMapper mapper;
 
     @Test
-    void serviceOperatesAgainstProvidedPostgres() {
+    void serviceOperatesAgainstProvidedPostgres() throws Exception {
         String digest = "sha256:" + "e".repeat(64);
+        HybridRegistryFixture fixture = HybridRegistryFixture.register(builders, "ci-builder", "ci-attestor");
         Cairn cairn = service.create(new CreateCairnCommand(
                 "pkg:maven/org.example/ci-app@1.0.0", digest, "application/vnd.oci.image.manifest.v1+json", null),
                 "ci-attestor");
 
-        service.append(cairn.getId(), new AppendAttestationCommand(AttestationKind.BUILD, "ci-builder",
-                        mapper.readTree("{\"ci\":true}"), List.of(), "from ci"),
+        service.append(cairn.getId(), fixture.append(cairn.getId(), mapper, "{\"ci\":true}", "from ci"),
                 cairn.getVersion(), "ci-attestor");
 
-        VerificationReport report = service.verify(cairn.getId(), "ci-verifier");
-        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
-        assertThat(report.entriesChecked()).isEqualTo(1);
+        CairnVerificationReport report = service.verify(cairn.getId(), "ci-verifier");
+        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
+        assertThat(report.chain().entriesChecked()).isEqualTo(1);
+        assertThat(report.trust().signatureState()).isEqualTo(SignatureState.SIGNATURE_VERIFIED);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cairn WHERE subject_digest = ?", Long.class, digest))
                 .isEqualTo(1);
     }
