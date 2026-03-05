@@ -13,7 +13,7 @@
 
   <groupId>dev.sifr</groupId>
   <artifactId>cairn</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
   <name>Cairn</name>
   <description>Tamper-evident artifact provenance registry</description>
   <url>https://github.com/Sifr-Dev/Cairn</url>
