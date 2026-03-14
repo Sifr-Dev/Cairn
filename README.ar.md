@@ -288,7 +288,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 | `CAIRN_OTLP_ENABLED` | `false` (و`true` في `prod`) | تفعيل تصدير OTLP |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | عنوان مجمّع OTLP |
 | `CAIRN_LOG_FORMAT` | `ecs` | صيغة سجل الكونسول |
-| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.0` / `unknown` | بيانات تُعرض في actuator `info` |
+| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.1` / `unknown` | بيانات تُعرض في actuator `info` |
 
 ملاحظة: TTL للـ JWT مضبوط في `application.yml` على `15m`، والفاصل الزمني
 للتحقق من Flyway مُفعّل (`validate-on-migrate: true`)، و`ddl-auto: validate`
