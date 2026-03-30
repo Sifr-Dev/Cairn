@@ -17,7 +17,7 @@
 ## ما هو Cairn
 
 Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ cairn هو ترويسة (header)
-غير قابلة للتغيير — عنوان subject URI وبصمة SHA-256 للـ artifact — إضافةً إلى
+غير قابلة للتغيير (عنوان subject URI وبصمة SHA-256 للـ artifact)، إضافةً إلى
 تسلسل append-only من الإفادات: مَن بناه، ومن أي مدخلات، وبأي مظاريف توقيع
 (signature envelopes)، وما استنتجه المدقّق. كل إفادة تُجزّئ حقولها مع تجزئة
 سابقتها، لذا يستطيع السجل إعادة حساب السلسلة كاملة من البايتات المخزّنة والإشارة
@@ -229,7 +229,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 
 | الطريقة | المسار | الدور المطلوب | ملاحظات |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/token` | — | بيانات العميل → JWT بصيغة HS256 صالح 15 دقيقة |
+| `POST` | `/api/v1/auth/token` | لا ينطبق | بيانات العميل → JWT بصيغة HS256 صالح 15 دقيقة |
 | `POST` | `/api/v1/cairns` | ATTESTOR | `201`، `Location`، `ETag: "v0"` |
 | `GET` | `/api/v1/cairns` | READER | مرشحات `subject`، `digest`، `status`؛ و`page`، `size` |
 | `GET` | `/api/v1/cairns/{id}` | READER | السلسلة كاملة؛ يدعم `If-None-Match` |
@@ -248,9 +248,9 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/rotate` | ADMIN | تسجيل بديل وتقاعد المفتاح القديم |
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/revoke` | ADMIN | سحب مفتاح؛ والبيانات التي تحمله تصبح غير موثوقة |
 | `GET` | `/api/v1/admin/stats` | ADMIN | أعداد حسب الحالة |
-| `GET` | `/actuator/health`، `/actuator/info` | — | فحوص عامة |
+| `GET` | `/actuator/health`، `/actuator/info` | لا ينطبق | فحوص عامة |
 | `GET` | `/actuator/prometheus`، `/actuator/metrics` | ADMIN | scrape/metrics |
-| `GET` | `/v3/api-docs`، `/swagger-ui/**` | — | OpenAPI 3 وواجهة Swagger |
+| `GET` | `/v3/api-docs`، `/swagger-ui/**` | لا ينطبق | OpenAPI 3 وواجهة Swagger |
 
 الأخطاء بصيغة `application/problem+json` وتحمل `type` و`title` و`status`
 و`detail` و`instance` و`correlationId` (مع `errors[]` لأخطاء التحقق). أنواع
@@ -296,7 +296,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 
 ## التحقق
 
-على جهازي (JDK 27.0.1.1، Maven 3.10.0، وDocker متاح):
+على عتاد القياس (JDK 27.0.1.1، Maven 3.10.0، وDocker متاح):
 
 ```sh
 $ mvn -B clean verify
@@ -329,8 +329,8 @@ dev.sifr.cairn
 `entryHash(0) = genesisHash = SHA-256(cairn header)`. صورة التجزئة مفصولة
 بأسطر ومُسبقة بالأطوال (`name:<utf8 byte length>:<value>`)، مع علامة null
 متميّزة عن النص الفارغ. تُقنَّن (canonicalise) الحمولات قبل التجزئة (مفاتيح
-مرتّبة، أرقام مُطبَّعة، تهريب أدنى)، والنص القانوني — لا كائن مُعاد تسلسله — هو
-ما يُخزَّن ويُتحقَّق منه. ترتيب التوقيعات جزء من التجزئة.
+مرتّبة، أرقام مُطبَّعة، تهريب أدنى)، والنص القانوني هو ما يُخزَّن ويُتحقَّق منه،
+لا كائن مُعاد تسلسله. ترتيب التوقيعات جزء من التجزئة.
 
 **لماذا ETag هو الإصدار.** كل من الطلبات المشروطة والقفل المتفائل يحتاج إلى
 مُدقِّق يتغيّر مع كل انتقال حالة. استخدم عدّاد `@Version` في JPA لكليهما يزيل
@@ -431,16 +431,16 @@ dev.sifr.cairn
 ## روابط
 
 - [README بالإنجليزية](README.md)
-- [طبقة الثقة بالعربية](docs/ar/TRUST.md) — [English](docs/TRUST.md)
-- [دليل التشغيل بالعربية](docs/ar/OPERATIONS.md) — [English](docs/OPERATIONS.md)
-- [نموذج التهديد بالعربية](docs/ar/THREAT-MODEL.md) — [English](docs/THREAT-MODEL.md)
-- [التحقق بالعربية](docs/ar/VERIFICATION.md) — [English](docs/VERIFICATION.md)
+- [طبقة الثقة بالعربية](docs/ar/TRUST.md) · [English](docs/TRUST.md)
+- [دليل التشغيل بالعربية](docs/ar/OPERATIONS.md) · [English](docs/OPERATIONS.md)
+- [نموذج التهديد بالعربية](docs/ar/THREAT-MODEL.md) · [English](docs/THREAT-MODEL.md)
+- [التحقق بالعربية](docs/ar/VERIFICATION.md) · [English](docs/VERIFICATION.md)
 - [عقد OpenAPI](openapi.json)
 - [سياسة الأمان](SECURITY.md)
 - [الترخيص](LICENSE)
 
 ## الترخيص
 
-MIT — راجع [LICENSE](LICENSE).
+MIT، راجع [LICENSE](LICENSE).
 
 </div>
