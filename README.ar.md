@@ -1,6 +1,6 @@
 <div dir="rtl" align="right">
 
-<img src="assets/negative-mark.svg" alt="Negative" width="64" />
+<img src="assets/mark.svg" alt="Sifr" width="64" />
 
 # Cairn
 
