@@ -2,7 +2,8 @@
 
 # Cairn
 
-Tamper-evident artifact provenance registry: immutable cairns, hash-chained attestations, hybrid ML-DSA-65 + Ed25519 signatures, verifiable offline.
+Tamper-evident artifact provenance registry: immutable cairns, hash-chained
+attestations, hybrid ML-DSA-65 + Ed25519 signatures, externally signed checkpoints.
 
 [![Java 27](https://img.shields.io/badge/Java-27-orange)](pom.xml)
 [![CI](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml)
@@ -12,122 +13,70 @@ Tamper-evident artifact provenance registry: immutable cairns, hash-chained atte
 
 ## What it is
 
-Cairn is an HTTP service that records where a build artifact came from. A cairn is an
-immutable header — a subject URI and the SHA-256 digest of the artifact — plus an
-append-only sequence of attestations: who built it, from which inputs, with which
-signature envelopes, and what a verifier concluded. Every attestation hashes its own
-fields together with its predecessor's hash, so the registry can recompute the whole
-chain from stored bytes and point at the exact link that no longer matches.
+Cairn is an HTTP service that records where a build artifact came from. A cairn is a
+write-once header, made of a subject URI, the SHA-256 digest of the artifact, a media
+type and a description, plus an append-only chain of attestations. Each attestation
+names the builder, carries an arbitrary JSON predicate and one or more signature
+envelopes, and hashes its own fields together with its predecessor's hash. The
+registry recomputes the chain from the bytes it stored, so a modification is reported
+at the exact link where it happened.
 
 Attestations can carry a hybrid signature: a FIPS 204 ML-DSA-65 signature and an
-RFC 8032 Ed25519 signature over a domain-separated SHA-512 digest of the canonical
-statement. Builders register an identity and a public key pair with the registry, and
-verification reports chain integrity and signer trust separately.
+RFC 8032 Ed25519 signature over a domain-separated SHA-512 digest of a canonical
+statement. Builders register an identity and a pair of public keys (ML-DSA-65 and
+Ed25519) with the registry. Verification reports chain integrity, signature status and
+checkpoint status as separate answers.
 
-It is a registry, not a build system and not a transparency log. It stores evidence
-and makes modification detectable; it does not execute builds and it does not publish
-to a public append-only log.
+Cairn is a registry. It is not a build system, a policy engine or a transparency log.
 
-Important limits: a verified signature proves which registered key signed a statement,
-not that the builder was honest, and a deployment that sets
-`cairn.trust.require-checkpoint-for-trusted=false` gives up detection of a full
-re-forge. The trust states and what each one proves are in
-[`docs/TRUST.md`](docs/TRUST.md).
+## The guarantee, and the one it does not make
 
-## Current capabilities
+Cairn guarantees that stored history is tamper-evident. If a row, a link, a head hash
+or one of the header fields committed by the genesis hash (subject, digest or media
+type) changes after it was written, verification recomputes the chain and reports the
+failure with a sequence number. If a statement carries a registered hybrid signature,
+both components must verify. If a checkpoint signed outside the registry matches the
+current head, a rewrite of the whole chain becomes a head mismatch.
 
-Everything below is implemented in this repository and has a test or command that
-exercises it.
+Cairn does not guarantee that an artifact is trustworthy. A verified signature proves
+that a registered key signed a statement. It does not prove that the builder was
+honest, that the key stayed where it was provisioned, or that the predicate is true.
+It also cannot detect a full re-forge by an actor who can rewrite every row and the
+recorded head, unless a checkpoint is kept outside the database and checked there.
+The checkpoint requirement and its single opt-out are defined in
+[docs/TRUST.md](docs/TRUST.md).
 
-- **Immutable cairn headers.** Subject (any URI: `pkg:`, `oci://`, `git+https://`),
-  content digest, media type and description are write-once. A genesis hash commits to
-  them, so editing a header invalidates the chain.
-  `CairnController#create`, `ChainHasher#genesisHash`, `ChainVerifierTest#headerTamperingIsDetected`.
-- **Append-only hash chain.** Attestations carry builder, arbitrary JSON predicate,
-  signature envelopes and a note. `entryHash = SHA-256(framed(cairnId, seq, kind,
-  builder, payloadDigest, signaturesJson, note, prevHash))`, where the pre-image is
-  length-prefixed so field values cannot be shifted across delimiters.
-  `ChainHasherTest` (13 tests), `ChainVerifierTest` (12 tests).
-- **Tamper detection from stored bytes.** Verification re-hashes the stored payload
-  text, recomputes every entry hash, checks sequence continuity, predecessor linkage,
-  the recorded head and the recorded count. The API test edits the row with SQL and
-  proves the next verification returns `CHAIN_BROKEN` with `PAYLOAD_DIGEST_MISMATCH`.
-  `AttestationChainApiTest#outOfBandPayloadEditIsDetectedAndBlocksFurtherAppends`,
-  `CairnServiceTest#verifyDetectsDirectPayloadTampering`.
-- **Builder identities and hybrid keys.** A builder registers a name and, for each key,
-  an ML-DSA-65 and an Ed25519 public key plus a proof of possession: both signatures
-  over the domain-separated registration statement. Keys are `ACTIVE`, `RETIRED` after
-  a rotation or `REVOKED`, and rows are never deleted, so the history of trust
-  decisions stays inspectable. `BuilderApiTest` (5 tests),
-  `HybridAttestationApiTest#rotationRetiresOldKeyWhileHistoricalSignaturesStayValid`.
-- **Verified hybrid signatures.** Version 2 envelopes name their suite, the SHA-512
-  digest they cover and both signatures. On append the registry recomputes the
-  statement digest, compares it with the signed digest and verifies both signatures
-  against the registered key; on read each entry reports `SIGNATURE_VERIFIED`,
-  `SIGNATURE_PARTIAL`, `SIGNATURE_INVALID`, `LEGACY_UNVERIFIED` or `UNSIGNED`. A hybrid
-  envelope missing a component, or naming a suite this build does not implement, is a
-  signature failure (`422` with `STRIPPED_HYBRID` or `UNKNOWN_ALGORITHM`).
-  `HybridSignatureVerifierTest` (10), `HybridSignatureVectorsTest` (4),
-  `HybridAttestationApiTest` (8).
-- **Strict trust mode.** The default refuses unsigned and legacy v1 appends.
-  `cairn.trust.mode=LEGACY` is the explicit migration window for existing producers,
-  and a legacy row is still never reported as verified.
-  `HybridAttestationApiTest#unsignedAndLegacyAppendsAreRejectedInStrictMode`.
-- **Externally signed checkpoints.** `GET .../checkpoint` returns the canonical
-  statement and digest of the next checkpoint; `POST .../checkpoints` verifies a hybrid
-  signature over it and records it. A cairn is `TRUSTED` only when its signatures
-  verify and the latest checkpoint matches the current head; otherwise the state is
-  `CHAIN_ONLY` or an explicit distrust state. The requirement lives in
-  `TrustProperties.requireCheckpointForTrusted`, is on by default, and
-  `cairn.trust.require-checkpoint-for-trusted=false` is the explicit opt-out for a
-  deployment that anchors the head elsewhere. `CheckpointApiTest` (6),
-  `HybridTrustWithoutCheckpointApiTest` (1), `SignaturePayloadTest` (4),
-  `SignatureEnvelopeTest` (8).
-- **Conditional writes and reads.** `POST .../attestations` requires `If-Match` with
-  the cairn's current ETag (`428` when missing, `412` plus the current ETag when stale,
-  `400` when malformed). `GET` supports `If-None-Match` and returns `304`. The ETag is
-  derived from the JPA `@Version` column, so the conditional request and the optimistic
-  lock share one counter. `AttestationChainApiTest`, `ETagsTest`.
-- **Queries.** Filter by `subject`, `digest` and `status`, conjunctively; pagination is
-  stable (`created_at DESC, id DESC`) and reports `totalItems`, `totalPages`, `hasNext`
-  and `X-Total-Count`. `CairnQueryApiTest`, `CairnRepositoryTest#paginationIsStableAcrossPages`.
-- **PostgreSQL in production, H2 in tests.** Flyway owns the schema
-  (`V1__initial_schema.sql` for the chain, `V2__trusted_provenance.sql` for builders,
-  keys, checkpoints and the trust columns); the same DDL runs on PostgreSQL 17 and
-  H2 2.5 in PostgreSQL mode, and Hibernate validates it on startup in both. Unique
-  `(subject, subject_digest)` and `(cairn_id, seq_no)` constraints, status/digest/
-  created-at indexes, `@Version` optimistic locking, and audit columns
-  (`created_by/at`, `updated_at`, `last_verified_by/at`, `revocation_reason`).
-- **JWT bearer auth with a tested matrix.** Roles `READER`, `ATTESTOR`, `ADMIN`;
-  `ADMIN` implies the others at token-conversion time. URL rules protect actuator and
-  docs; `@PreAuthorize` sits on every controller method.
-  `SecurityMatrixTest` (11 tests), `TokenApiTest` (6), `JwtAuthoritiesConverterTest` (8).
-- **RFC 7807 everywhere.** Validation failures carry a `errors[]` extension;
-  security-filter responses (401/403/429) are problem+json too; internal exception text
-  is never returned. Every problem document carries `correlationId`.
-  `CairnCrudApiTest`, `ApiExceptionHandler`.
-- **Operational surface.** Actuator `health` (with liveness/readiness groups), `info`
-  (chain format), `prometheus` and `metrics` (admin only). Custom meters:
-  `cairn.chain.verifications`, `cairn.chain.verify.duration`,
-  `cairn.attestations.appended`, `cairn.cairns.created`. ECS JSON console logs with
-  an `X-Request-Id` → MDC correlation id; OpenTelemetry tracing through
-  `spring-boot-starter-opentelemetry`, OTLP export off unless enabled.
-  `ActuatorTest`, `CorrelationIdFilterTest`.
-- **Contract-first documentation.** springdoc generates OpenAPI 3; `openapi.json` is
-  committed and `OpenApiContractTest` fails when the generated route set differs.
-  Swagger UI is served at `/swagger-ui/index.html`.
-- **Packaging.** Multi-stage Dockerfile (JDK build → JRE runtime, unprivileged user,
-  readiness healthcheck), `docker-compose.yml` with PostgreSQL and service
-  healthchecks, and a CI workflow that runs Maven verify, a PostgreSQL-service
-  integration job and a container build.
+## Limits
+
+- **No HSM or KMS integration.** Cairn stores public keys and verifies signatures. It
+  has no PKCS#11, HSM or cloud KMS binding. Private key custody, signing and nonce
+  generation stay with the producer.
+- **No key generation.** The registry has no endpoint that creates, derives, imports
+  or exports a private key, and no signing endpoint. Key registration requires a proof
+  of possession over the registration statement.
+- **Post-quantum scope is verification of ML-DSA-65 only.** One suite exists:
+  `hybrid-ml-dsa-65+ed25519`. There is no ML-DSA key generation, no ML-DSA-44 or
+  ML-DSA-87, no ML-KEM and no post-quantum transport. The implementation is the pinned
+  Bouncy Castle 1.87 lightweight API; raising it is a deliberate change to the trust
+  root.
+- **No transparency log or independent witness.** There is no Rekor publication and no
+  external Merkle log. A checkpoint is a signature, not a public log.
+- **No identity binding.** Key registration is an operator assertion about a key, not
+  OIDC, SPIFFE or keyless identity.
+- **Description is metadata.** It is write-once through the API but is not part of the
+  genesis hash, so verification does not cover it.
+- **No multi-tenancy, per-subject authorization, deletion or retention controls.**
+- **No benchmarks.** This README makes no latency or throughput claims.
 
 ## Quick start
 
-Requires JDK 27 and Maven 3.10. The default production datasource is PostgreSQL; for a
-zero-dependency run use the `local` profile, which uses H2 in PostgreSQL mode. The walk
-through below runs in `LEGACY` trust mode, the migration window that still accepts the
-version 1 envelope shown here; the default `STRICT` mode requires the hybrid signature
-described under [Signed appends](#signed-appends).
+Requires JDK 27, Maven 3.10, `curl` and `jq`. The `local` profile runs on in-memory H2
+in PostgreSQL mode, so the walkthrough needs no external database.
+
+Build and start the service in `LEGACY` trust mode. `LEGACY` is the migration window
+that accepts the version 1 envelope used below. The default `STRICT` mode accepts only
+the hybrid envelope described in [docs/TRUST.md](docs/TRUST.md), which needs a client
+that signs the canonical statement.
 
 ```sh
 mvn -q -DskipTests package
@@ -135,7 +84,7 @@ java -jar target/cairn.jar --spring.profiles.active=local --cairn.trust.mode=LEG
 ```
 
 In another shell, mint a token and create a cairn. The development clients are listed
-in `application.yml`; they are rejected by the `prod` profile.
+in `application.yml`; the `prod` profile refuses the development secrets.
 
 ```sh
 TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/token \
@@ -143,99 +92,91 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/token \
   -d '{"clientId":"cairn-attestor","clientSecret":"attestor-dev-secret"}' \
   | jq -r .accessToken)
 
-curl -s -X POST http://127.0.0.1:8080/api/v1/cairns \
+CAIRN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/cairns \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"subject":"pkg:maven/org.example/greeter@1.2.0",
        "subjectDigest":"sha256:1111111111111111111111111111111111111111111111111111111111111111",
        "mediaType":"application/vnd.oci.image.manifest.v1+json",
-       "description":"release 1.2.0"}'
+       "description":"release 1.2.0"}' \
+  | jq -r .id)
+
+echo "$CAIRN"
 ```
 
-Real response from this machine (abridged):
-
-```json
-{
-  "id": "7fce6d34-2c57-4d54-a0c6-5502675d8d82",
-  "status": "UNVERIFIED",
-  "genesisHash": "28848e5092137b3d3402025d13d4d6f8968172c05105c4a48a7fa50e9d8ee0eb",
-  "headHash": "28848e5092137b3d3402025d13d4d6f8968172c05105c4a48a7fa50e9d8ee0eb",
-  "attestationCount": 0,
-  "version": 0
-}
-```
-
-Append the first attestation with the `ETag` from the create response, then verify:
+Append the first attestation with the create response's ETag (`"v0"`), then verify:
 
 ```sh
-CAIRN=7fce6d34-2c57-4d54-a0c6-5502675d8d82
-
 curl -s -X POST "http://127.0.0.1:8080/api/v1/cairns/$CAIRN/attestations" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'If-Match: "v0"' \
   -d '{"kind":"BUILD","builder":"github://Sifr-Dev/Cairn/.github/workflows/ci.yml@refs/heads/main",
        "predicate":{"slsa":"1.0","invocation":{"id":"run-42"}},
        "signatures":[{"keyId":"ci-key-1","algorithm":"ed25519","value":"c2lnbmF0dXJl"}],
-       "note":"built by CI"}'
+       "note":"built by CI"}' \
+  | jq '{sequence, entryHash, signatureState}'
 
 curl -s -X POST "http://127.0.0.1:8080/api/v1/cairns/$CAIRN/verify" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Authorization: Bearer $TOKEN" \
+  | jq '{outcome, entriesChecked, signatureState, trustState, checkpointState}'
 ```
 
-The verify response is
-`{"outcome":"CHAIN_INTACT","entriesChecked":1,"failures":[],"signatureState":"LEGACY_UNVERIFIED","trustState":"CHAIN_ONLY","status":"CHAIN_INTACT", ...}`
-and the cairn ETag advances to `"v2"`. Repeating `GET /api/v1/cairns/$CAIRN` with
-`If-None-Match: "v2"` returns `304`.
+The verify response is:
 
-"Chain intact" and "signed by a trusted builder" are separate answers on purpose. The
-version 1 envelope above is recorded and bound into the chain, but it is never verified
-and never makes the cairn `TRUSTED`.
+```json
+{
+  "outcome": "CHAIN_INTACT",
+  "entriesChecked": 1,
+  "signatureState": "LEGACY_UNVERIFIED",
+  "trustState": "CHAIN_ONLY",
+  "checkpointState": "CHECKPOINT_MISSING"
+}
+```
+
+`CHAIN_INTACT` and a trusted builder are separate answers on purpose. The version 1
+envelope is recorded and bound into the chain, but it is never verified and never makes
+the cairn `TRUSTED`. The cairn ETag advances to `"v2"` after verification; repeating
+`GET /api/v1/cairns/$CAIRN` with `If-None-Match: "v2"` returns `304`.
 
 ### Signed appends
 
 Strict mode, the default, accepts only version 2 envelopes:
 
-1. `POST /api/v1/builders` registers the identity (ADMIN).
+1. `POST /api/v1/builders` registers the identity (`ADMIN`).
 2. `POST /api/v1/builders/{id}/keys` registers both public keys and both proof
-   signatures over the registration statement (ADMIN). The statement and digest are
-   defined by `SignaturePayload.keyRegistrationStatement`.
+   signatures over the registration statement (`ADMIN`).
 3. Build the attestation statement with `SignaturePayload.attestationStatement`, sign
    its SHA-512 digest with the registered keys, and append the envelope carrying
-   `suite`, `payloadDigest`, `mlDsa` and `ed25519` (ATTESTOR).
+   `suite`, `payloadDigest`, `mlDsa` and `ed25519` (`ATTESTOR`).
 
 The registry never holds private keys and has no signing endpoint. For checkpoints,
 `GET /api/v1/cairns/{id}/checkpoint` returns the next statement and digest to sign
-offline; `POST /api/v1/cairns/{id}/checkpoints` verifies and stores the result. The
-exact statement formats, envelope fields and trust states are in
-[`docs/TRUST.md`](docs/TRUST.md).
+offline; `POST /api/v1/cairns/{id}/checkpoints` verifies and stores the result.
 
 ### With PostgreSQL and containers
 
-```sh
-cp .env.example .env        # replace every value
-docker compose up --build
-curl -fsS http://127.0.0.1:8080/actuator/health/readiness
-```
-
-The compose file runs the service under the `prod` profile, which refuses to start with
-the development secrets (`ProductionSafetyCheck`, `ProductionSafetyCheckTest`).
+The repository ships a multi-stage Dockerfile and a `docker-compose.yml` with
+PostgreSQL and healthchecks. Copy `.env.example` to `.env`, replace every value, and
+start the compose file from the checkout root. The compose file runs the service under
+the `prod` profile, which refuses to start with the development secrets
+(`ProductionSafetyCheck`). The readiness probe is
+`http://127.0.0.1:8080/actuator/health/readiness`.
 
 ### Roles
 
 | Role | Can |
 |---|---|
-| `READER` | read cairns, chains, queries, builders and keys, checkpoint documents, actuator `info` |
-| `ATTESTOR` | everything a reader can, plus create cairns, append attestations, submit checkpoints, run verification |
+| `READER` | read cairns, chains, queries, builders, keys, checkpoint documents and actuator `info` |
+| `ATTESTOR` | everything a reader can, plus create cairns, append attestations, submit checkpoints and run verification |
 | `ADMIN` | everything an attestor can, plus register builders and keys, rotate and revoke keys, revoke cairns, read `/api/v1/admin/stats` and actuator metrics |
 
 ## API
 
 | Method | Path | Required role | Notes |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/token` | — | client credentials → 15 min HS256 JWT |
+| `POST` | `/api/v1/auth/token` | none | client credentials to 15 minute HS256 JWT |
 | `POST` | `/api/v1/cairns` | ATTESTOR | `201`, `Location`, `ETag: "v0"` |
 | `GET` | `/api/v1/cairns` | READER | filters `subject`, `digest`, `status`; `page`, `size` |
 | `GET` | `/api/v1/cairns/{id}` | READER | full chain; supports `If-None-Match` |
 | `GET` | `/api/v1/cairns/{id}/attestations` | READER | paginated chain |
-| `GET` | `/api/v1/cairns/{id}/attestations/{sequence}` | READER | one link |
 | `POST` | `/api/v1/cairns/{id}/attestations` | ATTESTOR | requires `If-Match` and, in strict mode, a hybrid v2 envelope |
 | `POST` | `/api/v1/cairns/{id}/verify` | ATTESTOR | recomputes chain, signatures and checkpoint; records the outcome |
 | `GET` | `/api/v1/cairns/{id}/checkpoint` | READER | canonical next checkpoint statement and digest |
@@ -243,135 +184,45 @@ the development secrets (`ProductionSafetyCheck`, `ProductionSafetyCheckTest`).
 | `POST` | `/api/v1/cairns/{id}/checkpoints` | ATTESTOR | verifies and stores an externally signed checkpoint |
 | `POST` | `/api/v1/cairns/{id}/revoke` | ADMIN | terminal; blocks further appends |
 | `POST` | `/api/v1/builders` | ADMIN | register a builder identity |
-| `GET` | `/api/v1/builders`, `/api/v1/builders/{id}` | READER | list or read builder identities |
-| `GET` | `/api/v1/builders/{id}/keys` | READER | registered keys, including retired and revoked |
 | `POST` | `/api/v1/builders/{id}/keys` | ADMIN | register a key after verifying its proof of possession |
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/rotate` | ADMIN | register a replacement and retire the old key |
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/revoke` | ADMIN | revoke a key; statements carrying it become untrusted |
-| `GET` | `/api/v1/admin/stats` | ADMIN | counts by status |
-| `GET` | `/actuator/health`, `/actuator/info` | — | public probes |
-| `GET` | `/actuator/prometheus`, `/actuator/metrics` | ADMIN | scrape/metrics |
-| `GET` | `/v3/api-docs`, `/swagger-ui/**` | — | OpenAPI 3 and UI |
+| `GET` | `/actuator/health`, `/actuator/info` | none | public probes |
+| `GET` | `/actuator/prometheus`, `/actuator/metrics` | ADMIN | metrics scrape |
+| `GET` | `/v3/api-docs`, `/swagger-ui/**` | none | OpenAPI 3 and Swagger UI |
 
 Errors are `application/problem+json` with `type`, `title`, `status`, `detail`,
-`instance` and `correlationId` (plus `errors[]` for validation failures).
+`instance` and `correlationId`, plus `errors[]` for validation failures. The committed
+[`openapi.json`](openapi.json) is the full contract.
 
-## Verification
-
-On my machine (JDK 27.0.1.1, Maven 3.10.0, Docker available):
+## Build and test
 
 ```sh
-$ mvn -B clean verify
-...
-[INFO] Tests run: 191, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0       # failsafe: Testcontainers
-[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1    # PostgresServiceIT, needs CAIRN_IT_PG_URL
-[INFO] BUILD SUCCESS
+mvn -B clean verify
 ```
 
-The per-class breakdown, the published ML-DSA-65 vectors used by the signature
-tests, the reason `PostgresServiceIT` skips without `CAIRN_IT_PG_URL`, and the CI jobs
-that run the integration tests against a real server are in
+The build runs 191 unit and API tests, 3 Testcontainers integration tests against
+`postgres:17-alpine`, and 1 PostgreSQL service test that skips without
+`CAIRN_IT_PG_URL`. The current run and the per-class breakdown are in
 [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
-## Architecture
+## Documentation
 
-```
-dev.sifr.cairn
-├── domain/       canonical JSON, chain hashing, signature statements, verification
-├── persistence/  cairn, attestation, builder, key and checkpoint entities; repositories
-├── service/      use cases: create, append, verify, revoke, builders, keys, checkpoints
-├── api/          controllers, DTOs, RFC 7807 exception handler, problem writer
-├── security/     JWT authorities, issuer, entry point, rate limiter, correlation id
-├── config/       security chain, CORS, OpenAPI, properties, production guard
-└── observability/metrics and info contributor
-```
+- [Architecture](docs/ARCHITECTURE.md): runtime shape, request path, data model, chain
+  format, concurrency, security and observability.
+- [Trust layer](docs/TRUST.md): statements, keys, trust states, the checkpoint
+  requirement and its single opt-out.
+- [Threat model](docs/THREAT-MODEL.md): what is detected, what is not, and the residual
+  risk of a full re-forge.
+- [Verification](docs/VERIFICATION.md): test coverage, signature vectors and CI.
+- [Operations](docs/OPERATIONS.md): targets, signals, failure modes, configuration and
+  the runbook.
+- [Security policy](SECURITY.md), [changelog](CHANGELOG.md) and [license](LICENSE).
 
-**Chain format.** For entry *n*: `prevHash(n) = entryHash(n-1)`, with
-`entryHash(0) = genesisHash = SHA-256(cairn header)`. The hash pre-image is
-newline-separated and length-prefixed (`name:<utf8 byte length>:<value>`), with a null
-marker distinct from the empty string. Payloads are canonicalised (sorted keys,
-normalised numbers, minimal escaping) before hashing, and the canonical text — not a
-re-serialised object — is what is stored and verified. Signature order is part of the
-hash.
-
-**Why the ETag is the version.** Both conditional requests and optimistic locking need
-a validator that changes on every state transition. Using the JPA `@Version` counter
-for both removes a class of bugs where the HTTP precondition passes but the database
-write is lost.
-
-**Why append requires If-Match.** Two producers appending to the same cairn without a
-precondition can silently fork the producer's view of history. Requiring the current
-ETag makes the second writer's conflict explicit (`412`) instead of implicit.
-
-**Why the signature layer has its own version.** Entry hashes stay `cairn-chain-v1`, so
-existing chains and offline verifiers keep working. Signatures are versioned apart:
-version 1 envelopes are parsed for old rows and never verified, while version 2 names
-its suite, signs a domain-separated SHA-512 digest of a canonical statement and carries
-both hybrid components. The digest is stored as `sha512:<base64url>` in the envelope, so
-a mismatch is reported before any public-key operation runs.
-
-More detail: [`docs/TRUST.md`](docs/TRUST.md) (signature statements, keys, checkpoints
-and trust states), [`docs/OPERATIONS.md`](docs/OPERATIONS.md) (SLOs, failure modes,
-runbook) and [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) (what the chain proves and
-what it does not). Arabic editions: [`docs/ar/TRUST.md`](docs/ar/TRUST.md),
-[`docs/ar/OPERATIONS.md`](docs/ar/OPERATIONS.md) and
-[`docs/ar/THREAT-MODEL.md`](docs/ar/THREAT-MODEL.md).
-
-## Limitations
-
-1. **Trust ends at the registered keys.** Verification proves that a statement was
-   signed by a key an `ADMIN` registered for that builder, that both components verify
-   and that the key was active when the statement was made. It cannot prove that the
-   builder was honest, that the key stayed where it was provisioned, or that the
-   predicate describes what really happened. Registration is a proof of possession, not
-   an identity proof: builders are operator-asserted and there is no keyless or OIDC
-   binding.
-2. **A full re-forge is not detectable by hash chaining alone.** An actor who can
-   rewrite every attestation, the count and the head hash can produce a self-consistent
-   chain. `ChainVerifierTest#fullyReforgedChainIsInternallyConsistent` documents this
-   deliberately. The checkpoint layer is the mitigation: an externally signed checkpoint
-   turns a re-forge into a head mismatch, but only if the verifier keeps that checkpoint
-   outside the database and checks it there. Without a checkpoint, with the requirement
-   at its default, a cairn never reports `TRUSTED`.
-3. **The embedded issuer is for self-contained operation.** HS256 tokens are minted by
-   the service from configured client secrets. That is convenient for demos and tests
-   but a production deployment should use an external OIDC provider with asymmetric
-   keys; the token endpoint and client list would then be removed.
-4. **Rate limiting is per instance and in memory.** Buckets reset on restart and N
-   replicas allow N times the configured rate. It is admission control, not a quota.
-5. **No multi-tenancy or per-subject authorisation.** Any attestor may append to any
-   cairn, and any reader may read everything. There are no ownership or namespace
-   boundaries.
-6. **No deletion or retention controls.** Revocation is a status, not an erasure;
-   payloads may contain sensitive metadata and there is no redaction path. Payloads are
-   capped at 64 KiB canonical size.
-7. **H2 is not PostgreSQL.** The test profile uses H2 in PostgreSQL mode against the
-   same DDL, which catches schema and SQL regressions but not planner behaviour,
-   concurrency semantics or extension-specific features. The PostgreSQL integration
-   tests cover the schema and chain on a real server, not load.
-8. **No benchmarks were run.** This README makes no latency or throughput claims.
-9. **Single-region, single-writer service.** There is no replication, leader election or
-   cross-region conflict handling; correctness relies on one PostgreSQL primary.
-10. **ML-DSA comes from a pinned dependency.** Verification uses the Bouncy Castle 1.87
-    lightweight API. Raising that version is a deliberate change to the trust root, and
-    the registry only verifies: deterministic and hedged signatures are both accepted,
-    because FIPS 204 permits either.
-
-## What it does not do
-
-None of the following exists in this repository today:
-
-- cosign, sigstore keyless or SPIFFE identity binding for builder keys;
-- publication to an append-only log with independent witnesses (Rekor, an external
-  Merkle log);
-- OpenID Connect discovery and asymmetric key support for the resource server;
-- distributed rate limiting (Redis or gateway-level);
-- per-subject authorization scopes and tenant isolation;
-- retention, redaction and legal-hold policies;
-- load, soak and failure-injection benchmarks;
-- Kubernetes manifests or Helm charts.
+Arabic editions: [README](README.ar.md), [architecture](docs/ar/ARCHITECTURE.md),
+[trust](docs/ar/TRUST.md), [threat model](docs/ar/THREAT-MODEL.md),
+[verification](docs/ar/VERIFICATION.md) and [operations](docs/ar/OPERATIONS.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. Copyright (c) 2026 Mohamed Salahy. See [LICENSE](LICENSE).

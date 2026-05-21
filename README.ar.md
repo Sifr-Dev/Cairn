@@ -4,9 +4,8 @@
 
 # Cairn
 
-سجلّ إثبات أصل للـ artifacts مقاوم للعبث: cairns غير قابلة للتغيير، وإفادات
-(attestations) مترابطة بالتجزئة، وتوقيعات هجينة بـ ML-DSA-65 وEd25519، وقابلة
-للتحقق دون اتصال.
+سجلّ إثبات أصل للـ artifacts مقاوم للعبث: cairns غير قابلة للتغيير، وإفادات مترابطة
+بالتجزئة، وتوقيعات هجينة بـ ML-DSA-65 وEd25519، ونقاط تحقق موقّعة خارج السجل.
 
 [![Java 27](https://img.shields.io/badge/Java-27-orange)](pom.xml)
 [![CI](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml)
@@ -16,127 +15,69 @@
 
 ## ما هو Cairn
 
-Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ cairn هو ترويسة (header)
-غير قابلة للتغيير (عنوان subject URI وبصمة SHA-256 للـ artifact)، إضافةً إلى
-تسلسل append-only من الإفادات: مَن بناه، ومن أي مدخلات، وبأي مظاريف توقيع
-(signature envelopes)، وما استنتجه المدقّق. كل إفادة تُجزّئ حقولها مع تجزئة
-سابقتها، لذا يستطيع السجل إعادة حساب السلسلة كاملة من البايتات المخزّنة والإشارة
-إلى الحلقة التي لم تعد مطابقة.
+Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ cairn ترويسة تُكتب مرة واحدة،
+تتكوّن من عنوان subject URI وبصمة SHA-256 للـ artifact ونوع وسائط ووصف، إضافةً إلى
+سلسلة إفادات append-only. كل إفادة تسمّي الباني، وتحمل مسند JSON حرًّا ومظروف توقيع أو
+أكثر، وتجزّئ حقولها مع تجزئة سابقتها. ويعيد السجل حساب السلسلة من البايتات التي
+خزّنها، فيُبلَّغ عن التعديل عند الحلقة التي حدث فيها بالضبط.
 
 قد تحمل الإفادات توقيعًا هجينًا: توقيع ML-DSA-65 وفق FIPS 204 وتوقيع Ed25519 وفق
-RFC 8032 على بصمة SHA-512 مفصولة النطاق للبيان القانوني. ويسجّل البانون هوياتهم
-وأزواج مفاتيحهم العامة لدى السجل، ويعرض التحقق سلامة السلسلة وثقة الموقّع كجوابين
-منفصلين.
+RFC 8032 على بصمة SHA-512 مفصولة النطاق لبيان قانوني. ويسجّل البانون هويتهم وزوجًا من
+المفاتيح العامة (ML-DSA-65 وEd25519) لدى السجل. ويعرض التحقق سلامة السلسلة وحالة
+التوقيع وحالة نقطة التحقق كأجوبة منفصلة.
 
-هذا سجلّ (registry)، وليس نظام بناء ولا سجل شفافية (transparency log). يخزّن
-الأدلة ويجعل التعديل قابلًا للكشف؛ لا ينفّذ عمليات بناء ولا ينشر إلى سجل عام
-append-only.
+Cairn سجلّ. ليس نظام بناء ولا محرّك سياسات ولا سجل شفافية.
 
-حدود مهمة: التوقيع المتحقق منه يثبت أي مفتاح مسجّل وقّع البيان، لا أن الباني كان
-صادقًا؛ والنشر الذي يضبط `cairn.trust.require-checkpoint-for-trusted=false` يتخلى عن
-كشف إعادة الصياغة الكاملة. حالات الثقة وما يثبته كل منها في
-[`docs/ar/TRUST.md`](docs/ar/TRUST.md).
+## الضمان، والضمان الذي لا يقدّمه
 
-## القدرات الحالية
+يضمن Cairn أن التاريخ المخزّن قابل لكشف العبث. إذا تغيّر صفّ أو حلقة أو تجزئة رأس أو
+أحد حقول الترويسة التي تلتزم بها تجزئة البداية (subject أو البصمة أو نوع الوسائط) بعد
+كتابتها، يعيد التحقق حساب السلسلة ويبلّغ عن الفشل مع رقم التسلسل. وإذا حمل البيان
+توقيعًا هجينًا مسجّلًا وجب أن يتحقق المكوّنان معًا. وإذا طابقت نقطة تحقق موقّعة خارج
+السجل الرأس الحالي، صارت إعادة كتابة السلسلة كاملة عدم تطابق في الرأس.
 
-كل ما يلي منفَّذ في هذا المستودع وله اختبار أو أمر يمارسه.
+ولا يضمن Cairn أن الـ artifact موثوق. التوقيع المتحقق منه يثبت أن مفتاحًا مسجّلًا
+وقّع بيانًا. ولا يثبت أن الباني كان صادقًا، ولا أن المفتاح بقي حيث هُيّئ، ولا أن
+المسند صحيح. ولا يستطيع كشف إعادة صياغة كاملة يفعلها فاعل يستطيع إعادة كتابة كل صف
+والرأس المسجّل، إلا إذا حُفظت نقطة تحقق خارج قاعدة البيانات وتحققت هناك. وشرط نقطة
+التحقق وإلغاؤه الوحيد معرَّفان في [docs/ar/TRUST.md](docs/ar/TRUST.md).
 
-- **ترويسات cairn غير قابلة للتغيير.** الـ subject (أي URI مثل `pkg:`،
-  `oci://`، `git+https://`)، وبصمة المحتوى، ونوع الوسائط، والوصف تُكتب مرة
-  واحدة. تجزئة البداية (genesis hash) تلتزم بها، فتعديل الترويسة يُبطل السلسلة.
-  `CairnController#create`، `ChainHasher#genesisHash`،
-  `ChainVerifierTest#headerTamperingIsDetected`.
-- **سلسلة تجزئة append-only.** تحمل الإفادات اسم الباني، ومسند JSON حرّ
-  (predicate)، ومظاريف توقيع، وملاحظة.
-  `entryHash = SHA-256(framed(cairnId, seq, kind, builder, payloadDigest,
-  signaturesJson, note, prevHash))`، حيث تُسبق الصورة السابقة (pre-image) بطول
-  كل حقل حتى لا تنزاح القيم بين الفواصل.
-  `ChainHasherTest` (13 اختبارًا)، `ChainVerifierTest` (12 اختبارًا).
-- **كشف العبث من البايتات المخزّنة.** يعيد التحقق تجزئة نص الحمولة المخزّن،
-  ويعيد حساب كل تجزئة إفادة، ويتحقق من استمرارية التسلسل، وارتباط السابق،
-  والرأس المسجّل، والعدد المسجّل. يعدّل اختبار الـ API الصفّ بـ SQL ويثبت أن
-  التحقق التالي يعيد `CHAIN_BROKEN` مع `PAYLOAD_DIGEST_MISMATCH`.
-  `AttestationChainApiTest#outOfBandPayloadEditIsDetectedAndBlocksFurtherAppends`،
-  `CairnServiceTest#verifyDetectsDirectPayloadTampering`.
-- **هويات البانين والمفاتيح الهجينة.** يسجّل الباني اسمًا، ولكل مفتاح مفتاحَي
-  ML-DSA-65 وEd25519 العامين مع إثبات حيازة: توقيعان على بيان التسجيل المفصول
-  بالنطاق. والمفتاح `ACTIVE` أو `RETIRED` بعد تدوير أو `REVOKED`، ولا تُحذف الصفوف
-  أبدًا فيبقى تاريخ قرارات الثقة قابلًا للفحص. `BuilderApiTest` (5 اختبارات)،
-  `HybridAttestationApiTest#rotationRetiresOldKeyWhileHistoricalSignaturesStayValid`.
-- **توقيعات هجينة متحقَّق منها.** مظاريف الإصدار 2 تسمّي حزمتها، وبصمة SHA-512 التي
-  تغطيها، والتوقيعين. وعند الإلحاق يعيد السجل حساب بصمة البيان ويقارنها بالبصمة
-  الموقّعة ويتحقق من التوقيعين مقابل المفتاح المسجّل؛ وعند القراءة يعرض كل صفّ
-  `SIGNATURE_VERIFIED` أو `SIGNATURE_PARTIAL` أو `SIGNATURE_INVALID` أو
-  `LEGACY_UNVERIFIED` أو `UNSIGNED`. والمغلف الهجين الناقص مكوّنًا، أو الذي يسمّي حزمة
-  لا تنفذها هذه النسخة، فشل توقيع (`422` مع `STRIPPED_HYBRID` أو
-  `UNKNOWN_ALGORITHM`). `HybridSignatureVerifierTest` (10)،
-  `HybridSignatureVectorsTest` (4)، `HybridAttestationApiTest` (8).
-- **وضع ثقة صارم.** الافتراضي يرفض الإلحاق غير الموقّع ومظاريف الإصدار 1.
-  و`cairn.trust.mode=LEGACY` نافذة ترحيل صريحة للمنتجين القائمين، ومع ذلك لا يُعرض
-  صفّ الإصدار 1 موثوقًا أبدًا.
-  `HybridAttestationApiTest#unsignedAndLegacyAppendsAreRejectedInStrictMode`.
-- **نقاط تحقق موقّعة خارجيًا.** يعيد `GET .../checkpoint` البيان القانوني والبصمة
-  لنقطة التحقق التالية؛ ويتحقق `POST .../checkpoints` من توقيع هجين عليها ويحفظها. لا
-  يكون الـ cairn بـ `TRUSTED` إلا إذا تحققت توقيعاته وطابقت آخر نقطة تحقق الرأس
-  الحالي؛ وإلا فالحالة `CHAIN_ONLY` أو حالة عدم ثقة صريحة. والشرط في
-  `TrustProperties.requireCheckpointForTrusted` ومفعّل افتراضيًا، و
-  `cairn.trust.require-checkpoint-for-trusted=false` هو الإلغاء الصريح لنشر يثبّت
-  الرأس في مكان آخر. `CheckpointApiTest` (6)،
-  `HybridTrustWithoutCheckpointApiTest` (1)، `SignaturePayloadTest` (4)،
-  `SignatureEnvelopeTest` (8).
-- **كتابات وقراءات مشروطة.** يتطلب `POST .../attestations` ترويسة `If-Match`
-  تحمل ETag الحالي للـ cairn (`428` عند غيابها، و`412` مع ETag الحالي عند
-  التقادم، و`400` عند صيغة غير صالحة). ويدعم `GET` الترويسة `If-None-Match`
-  ويعيد `304`. يُشتق ETag من عمود `@Version` في JPA، لذا يتشارك الطلب المشروط
-  والقفل المتفائل العدّاد نفسه. `AttestationChainApiTest`، `ETagsTest`.
-- **الاستعلامات.** ترشيح بـ `subject` و`digest` و`status` تربطًا منطقيًا؛
-  والتقسيم إلى صفحات مستقر (`created_at DESC, id DESC`) ويعيد `totalItems`
-  و`totalPages` و`hasNext` و`X-Total-Count`. `CairnQueryApiTest`،
-  `CairnRepositoryTest#paginationIsStableAcrossPages`.
-- **PostgreSQL في الإنتاج وH2 في الاختبارات.** Flyway يملك المخطط
-  (`V1__initial_schema.sql` للسلسلة، و`V2__trusted_provenance.sql` للبانين والمفاتيح
-  ونقاط التحقق وأعمدة الثقة)؛ يعمل هذا الـ DDL نفسه على PostgreSQL 17 وH2 2.5 في وضع
-  PostgreSQL، ويتحقق Hibernate منه عند الإقلاع في كليهما. قيود فريدة على
-  `(subject, subject_digest)` و`(cairn_id, seq_no)`، وفهارس status/digest/created-at،
-  وقفل متفائل بـ `@Version`، وأعمدة تدقيق (`created_by/at`، `updated_at`،
-  `last_verified_by/at`، `revocation_reason`).
-- **مصادقة JWT bearer بمصفوفة مُختبَرة.** الأدوار `READER` و`ATTESTOR` و`ADMIN`؛
-  و`ADMIN` يضمّ الآخرين عند تحويل الرمز. قواعد URL تحمي actuator والمستندات؛
-  و`@PreAuthorize` على كل دالة تحكم. `SecurityMatrixTest` (11 اختبارًا)،
-  `TokenApiTest` (6)، `JwtAuthoritiesConverterTest` (8).
-- **RFC 7807 في كل مكان.** أخطاء التحقق تحمل امتداد `errors[]`؛ واستجابات
-  مرشّحات الأمان (401/403/429) بصيغة problem+json أيضًا؛ ولا يُعاد نص الاستثناء
-  الداخلي أبدًا. كل مستند problem يحمل `correlationId`. `CairnCrudApiTest`،
-  `ApiExceptionHandler`.
-- **سطح تشغيلي.** Actuator `health` (مع مجموعتي liveness/readiness)، و`info`
-  (صيغة السلسلة)، و`prometheus` و`metrics` (للـ admin فقط). عدادات مخصّصة:
-  `cairn.chain.verifications`، `cairn.chain.verify.duration`،
-  `cairn.attestations.appended`، `cairn.cairns.created`. سجلات ECS JSON على
-  الكونسول مع ربط `X-Request-Id` بـ MDC؛ وتتبّع OpenTelemetry عبر
-  `spring-boot-starter-opentelemetry`، وتصدير OTLP معطّل ما لم يُفعَّل.
-  `ActuatorTest`، `CorrelationIdFilterTest`.
-- **توثيق عقد-أولًا (contract-first).** springdoc يولّد OpenAPI 3؛ و`openapi.json`
-  مُلتزَم في المستودع، و`OpenApiContractTest` يفشل عندما تختلف مجموعة المسارات
-  المولّدة. Swagger UI يُخدم على `/swagger-ui/index.html`.
-- **التغليف.** Dockerfile متعدد المراحل (بناء بـ JDK ← تشغيل بـ JRE، مستخدم غير
-  مميّز، فحص جاهزية)، و`docker-compose.yml` مع PostgreSQL وفحوص صحة، وسير عمل CI
-  يشغّل Maven verify، ووظيفة تكامل مع خدمة PostgreSQL، وبناء حاوية.
+## الحدود
+
+- **لا تكامل مع HSM أو KMS.** يحفظ Cairn المفاتيح العامة ويتحقق من التوقيعات. ليس فيه
+  ربط بـ PKCS#11 أو HSM أو KMS سحابي. وحيازة المفتاح الخاص والتوقيع وتوليد nonce تبقى
+  عند المنتج.
+- **لا توليد مفاتيح.** لا يوجد endpoint ينشئ مفتاحًا خاصًا أو يشتقه أو يستورده أو
+  يصدّره، ولا endpoint للتوقيع. وتسجيل المفتاح يتطلب إثبات حيازة على بيان التسجيل.
+- **نطاق المسار ما بعد الكمي هو التحقق من ML-DSA-65 فقط.** توجد حزمة واحدة:
+  `hybrid-ml-dsa-65+ed25519`. لا يوجد توليد مفاتيح ML-DSA، ولا ML-DSA-44 أو
+  ML-DSA-87، ولا ML-KEM، ولا نقل مقاوم للحوسبة الكمية. والتنفيذ يستخدم واجهة Bouncy
+  Castle 1.87 الخفيفة المثبَّتة؛ ورفع إصدارها تغيير متعمد لجذر الثقة.
+- **لا سجل شفافية ولا شاهد مستقل.** لا نشر إلى Rekor ولا سجل Merkle خارجي. نقطة
+  التحقق توقيع، وليست سجلًا عامًّا.
+- **لا ربط هوية.** تسجيل المفتاح تأكيد من المشغّل على ملكية المفتاح، لا OIDC ولا
+  SPIFFE ولا ربط بلا مفاتيح.
+- **الوصف بيانات وصفية.** يُكتب مرة واحدة عبر الـ API لكنه ليس جزءًا من تجزئة
+  البداية، فلا يغطيه التحقق.
+- **لا تعدد مستأجرين ولا تصريح لكل subject ولا حذف ولا ضوابط احتفاظ.**
+- **لا قياسات أداء.** هذا الملف لا يقدّم أي ادعاء عن زمن الاستجابة أو الإنتاجية.
 
 ## البدء السريع
 
-يتطلب JDK 27 وMaven 3.10. مصدر البيانات الافتراضي في الإنتاج هو PostgreSQL؛
-لتشغيل بلا اعتماديات خارجية استخدم profile `local` الذي يعمل على H2 في وضع
-PostgreSQL. والجولة أدناه تعمل في وضع الثقة `LEGACY`، وهو نافذة الترحيل التي ما زالت
-تقبل مظروف الإصدار 1 المعروض هنا؛ أما الوضع الافتراضي `STRICT` فيتطلب التوقيع الهجين
-الموصوف في [الإلحاق الموقّع](#الإلحاق-الموقّع).
+يتطلب JDK 27 وMaven 3.10 و`curl` و`jq`. يعمل profile `local` على H2 في الذاكرة
+بوضع PostgreSQL، فلا تحتاج الجولة إلى قاعدة بيانات خارجية.
+
+ابنِ الخدمة وشغّلها في وضع الثقة `LEGACY`. و`LEGACY` نافذة الترحيل التي تقبل مظروف
+الإصدار 1 المستخدم أدناه. أما الوضع الافتراضي `STRICT` فلا يقبل إلا المغلف الهجين
+الموصوف في [docs/ar/TRUST.md](docs/ar/TRUST.md)، ويحتاج عميلًا يوقّع البيان القانوني.
 
 ```sh
 mvn -q -DskipTests package
 java -jar target/cairn.jar --spring.profiles.active=local --cairn.trust.mode=LEGACY
 ```
 
-في طرفية أخرى، أصدر رمزًا وأنشئ cairn. عملاء التطوير مدرجون في
-`application.yml`، ويرفضهم profile `prod`.
+في طرفية أخرى، أصدر رمزًا وأنشئ cairn. عملاء التطوير مدرجون في `application.yml`،
+ويرفض profile `prod` الأسرار التطويرية.
 
 ```sh
 TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/token \
@@ -144,78 +85,72 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/token \
   -d '{"clientId":"cairn-attestor","clientSecret":"attestor-dev-secret"}' \
   | jq -r .accessToken)
 
-curl -s -X POST http://127.0.0.1:8080/api/v1/cairns \
+CAIRN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/cairns \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"subject":"pkg:maven/org.example/greeter@1.2.0",
        "subjectDigest":"sha256:1111111111111111111111111111111111111111111111111111111111111111",
        "mediaType":"application/vnd.oci.image.manifest.v1+json",
-       "description":"release 1.2.0"}'
+       "description":"release 1.2.0"}' \
+  | jq -r .id)
+
+echo "$CAIRN"
 ```
 
-استجابة حقيقية من هذه الآلة (مختصرة):
-
-```json
-{
-  "id": "7fce6d34-2c57-4d54-a0c6-5502675d8d82",
-  "status": "UNVERIFIED",
-  "genesisHash": "28848e5092137b3d3402025d13d4d6f8968172c05105c4a48a7fa50e9d8ee0eb",
-  "headHash": "28848e5092137b3d3402025d13d4d6f8968172c05105c4a48a7fa50e9d8ee0eb",
-  "attestationCount": 0,
-  "version": 0
-}
-```
-
-أضف أول إفادة باستخدام `ETag` من استجابة الإنشاء، ثم تحقّق:
+أضف أول إفادة باستخدام ETag من استجابة الإنشاء (`"v0"`)، ثم تحقّق:
 
 ```sh
-CAIRN=7fce6d34-2c57-4d54-a0c6-5502675d8d82
-
 curl -s -X POST "http://127.0.0.1:8080/api/v1/cairns/$CAIRN/attestations" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'If-Match: "v0"' \
   -d '{"kind":"BUILD","builder":"github://Sifr-Dev/Cairn/.github/workflows/ci.yml@refs/heads/main",
        "predicate":{"slsa":"1.0","invocation":{"id":"run-42"}},
        "signatures":[{"keyId":"ci-key-1","algorithm":"ed25519","value":"c2lnbmF0dXJl"}],
-       "note":"built by CI"}'
+       "note":"built by CI"}' \
+  | jq '{sequence, entryHash, signatureState}'
 
 curl -s -X POST "http://127.0.0.1:8080/api/v1/cairns/$CAIRN/verify" \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Authorization: Bearer $TOKEN" \
+  | jq '{outcome, entriesChecked, signatureState, trustState, checkpointState}'
 ```
 
-استجابة التحقق هي
-`{"outcome":"CHAIN_INTACT","entriesChecked":1,"failures":[],"signatureState":"LEGACY_UNVERIFIED","trustState":"CHAIN_ONLY","status":"CHAIN_INTACT", ...}`
-ويتقدّم ETag للـ cairn إلى `"v2"`. وإعادة `GET /api/v1/cairns/$CAIRN` مع
-`If-None-Match: "v2"` تعيد `304`.
+استجابة التحقق هي:
 
-«السلسلة سليمة» و«موقّعة من باني موثوق» جوابان منفصلان عن قصد. مظروف الإصدار 1 أعلاه
-يُسجَّل ويُربط بالسلسلة، لكنه لا يُتحقق منه أبدًا ولا يجعل الـ cairn بـ `TRUSTED`.
+```json
+{
+  "outcome": "CHAIN_INTACT",
+  "entriesChecked": 1,
+  "signatureState": "LEGACY_UNVERIFIED",
+  "trustState": "CHAIN_ONLY",
+  "checkpointState": "CHECKPOINT_MISSING"
+}
+```
+
+«السلسلة سليمة» و«باني موثوق» جوابان منفصلان عن قصد. مظروف الإصدار 1 يُسجَّل ويُربط
+بالسلسلة، لكنه لا يُتحقق منه أبدًا ولا يجعل الـ cairn بـ `TRUSTED`. ويتقدّم ETag إلى
+`"v2"` بعد التحقق؛ وإعادة `GET /api/v1/cairns/$CAIRN` مع `If-None-Match: "v2"` تعيد
+`304`.
 
 ### الإلحاق الموقّع
 
 الوضع الصارم، وهو الافتراضي، يقبل مظاريف الإصدار 2 فقط:
 
-1. `POST /api/v1/builders` يسجّل الهوية (ADMIN).
-2. `POST /api/v1/builders/{id}/keys` يسجّل المفتاحين العامين وتوقيعَي الإثبات على
-   بيان التسجيل (ADMIN). ويحدد `SignaturePayload.keyRegistrationStatement` البيان
-   والبصمة بالضبط.
+1. `POST /api/v1/builders` يسجّل الهوية (`ADMIN`).
+2. `POST /api/v1/builders/{id}/keys` يسجّل المفتاحين العامّين وتوقيعَي الإثبات على
+   بيان التسجيل (`ADMIN`).
 3. ابنِ بيان الإفادة بـ `SignaturePayload.attestationStatement`، ووقّع بصمة SHA-512
-   بمفاتيح مسجّلة، وألحق المغلف حاملًا `suite` و`payloadDigest` و`mlDsa` و`ed25519`
-   (ATTESTOR).
+   بالمفاتيح المسجّلة، وألحق المغلف حاملًا `suite` و`payloadDigest` و`mlDsa`
+   و`ed25519` (`ATTESTOR`).
 
 لا يحتفظ السجل بمفاتيح خاصة وليس فيه endpoint للتوقيع. ولنقاط التحقق يعيد
 `GET /api/v1/cairns/{id}/checkpoint` البيان والبصمة التاليين للتوقيع خارج السجل،
-ويتحقق `POST /api/v1/cairns/{id}/checkpoints` من النتيجة ويحفظها. وصيغ البيانات
-وحقول المغلف وحالات الثقة بالتفصيل في [`docs/TRUST.md`](docs/TRUST.md).
+ويتحقق `POST /api/v1/cairns/{id}/checkpoints` من النتيجة ويحفظها.
 
 ### مع PostgreSQL والحاويات
 
-```sh
-cp .env.example .env        # replace every value
-docker compose up --build
-curl -fsS http://127.0.0.1:8080/actuator/health/readiness
-```
-
-يشغّل ملف compose الخدمة تحت profile `prod`، الذي يرفض الإقلاع بالأسرار
-التطويرية (`ProductionSafetyCheck`، `ProductionSafetyCheckTest`).
+يقدّم المستودع Dockerfile متعدد المراحل و`docker-compose.yml` مع PostgreSQL وفحوص
+صحة. انسخ `.env.example` إلى `.env`، واستبدل كل قيمة، ثم شغّل ملف compose من جذر
+مجلد الاستنساخ. ويشغّل ملف compose الخدمة تحت profile `prod`، الذي يرفض الإقلاع
+بالأسرار التطويرية (`ProductionSafetyCheck`). وفحص الجاهزية على
+`http://127.0.0.1:8080/actuator/health/readiness`.
 
 ### الأدوار
 
@@ -223,18 +158,17 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 |---|---|
 | `READER` | قراءة cairns والسلاسل والاستعلامات والبانين والمفاتيح ومستندات نقاط التحقق وactuator `info` |
 | `ATTESTOR` | كل ما يستطيعه القارئ، إضافةً إلى إنشاء cairns وإلحاق الإفادات وتقديم نقاط التحقق وتشغيل التحقق |
-| `ADMIN` | كل ما يستطيعه المُصدِّق (attestor)، إضافةً إلى تسجيل البانين والمفاتيح وتدويرها وسحبها، وإبطال cairns، وقراءة `/api/v1/admin/stats` ومقاييس actuator |
+| `ADMIN` | كل ما يستطيعه الـ attestor، إضافةً إلى تسجيل البانين والمفاتيح وتدويرها وسحبها، وإبطال cairns، وقراءة `/api/v1/admin/stats` ومقاييس actuator |
 
-## مرجع الواجهة البرمجية (API)
+## مرجع الواجهة البرمجية
 
 | الطريقة | المسار | الدور المطلوب | ملاحظات |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/token` | لا ينطبق | بيانات العميل → JWT بصيغة HS256 صالح 15 دقيقة |
+| `POST` | `/api/v1/auth/token` | لا ينطبق | بيانات العميل مقابل رمز JWT بصيغة HS256 صالح 15 دقيقة |
 | `POST` | `/api/v1/cairns` | ATTESTOR | `201`، `Location`، `ETag: "v0"` |
-| `GET` | `/api/v1/cairns` | READER | مرشحات `subject`، `digest`، `status`؛ و`page`، `size` |
+| `GET` | `/api/v1/cairns` | READER | مرشحات `subject` و`digest` و`status`؛ و`page` و`size` |
 | `GET` | `/api/v1/cairns/{id}` | READER | السلسلة كاملة؛ يدعم `If-None-Match` |
 | `GET` | `/api/v1/cairns/{id}/attestations` | READER | السلسلة بصفحات |
-| `GET` | `/api/v1/cairns/{id}/attestations/{sequence}` | READER | حلقة واحدة |
 | `POST` | `/api/v1/cairns/{id}/attestations` | ATTESTOR | يتطلب `If-Match`، ومظروفًا هجينًا من الإصدار 2 في الوضع الصارم |
 | `POST` | `/api/v1/cairns/{id}/verify` | ATTESTOR | يعيد حساب السلسلة والتوقيعات ونقطة التحقق ويسجّل النتيجة |
 | `GET` | `/api/v1/cairns/{id}/checkpoint` | READER | بيان نقطة التحقق التالية وبصمتها |
@@ -242,205 +176,46 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 | `POST` | `/api/v1/cairns/{id}/checkpoints` | ATTESTOR | يتحقق من نقطة تحقق موقّعة خارجيًا ويحفظها |
 | `POST` | `/api/v1/cairns/{id}/revoke` | ADMIN | نهائي؛ يمنع أي إلحاق لاحق |
 | `POST` | `/api/v1/builders` | ADMIN | تسجيل هوية باني |
-| `GET` | `/api/v1/builders`، `/api/v1/builders/{id}` | READER | عرض أو قراءة هويات البانين |
-| `GET` | `/api/v1/builders/{id}/keys` | READER | المفاتيح المسجّلة، بما فيها المتقاعدة والمسحوبة |
 | `POST` | `/api/v1/builders/{id}/keys` | ADMIN | تسجيل مفتاح بعد التحقق من إثبات حيازته |
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/rotate` | ADMIN | تسجيل بديل وتقاعد المفتاح القديم |
 | `POST` | `/api/v1/builders/{id}/keys/{keyId}/revoke` | ADMIN | سحب مفتاح؛ والبيانات التي تحمله تصبح غير موثوقة |
-| `GET` | `/api/v1/admin/stats` | ADMIN | أعداد حسب الحالة |
 | `GET` | `/actuator/health`، `/actuator/info` | لا ينطبق | فحوص عامة |
-| `GET` | `/actuator/prometheus`، `/actuator/metrics` | ADMIN | scrape/metrics |
+| `GET` | `/actuator/prometheus`، `/actuator/metrics` | ADMIN | قياسات |
 | `GET` | `/v3/api-docs`، `/swagger-ui/**` | لا ينطبق | OpenAPI 3 وواجهة Swagger |
 
-الأخطاء بصيغة `application/problem+json` وتحمل `type` و`title` و`status`
-و`detail` و`instance` و`correlationId` (مع `errors[]` لأخطاء التحقق). أنواع
-المشكلات المنفّذة: `validation`، `cairn-not-found`، `attestation-not-found`،
-`builder-not-found`، `key-not-found`، `duplicate-cairn`، `duplicate-builder`،
-`duplicate-key`، `invalid-state`، `invalid-signature`، `checkpoint-conflict`،
-`concurrent-modification`، `precondition-required`، `precondition-failed`،
-`payload-too-large`، `unauthenticated`، `forbidden`، `internal-error`. ويحمل
-`invalid-signature` امتداد `signatureStatus` يشرح سبب رفض التوقيع.
+الأخطاء بصيغة `application/problem+json` وتحمل `type` و`title` و`status` و`detail`
+و`instance` و`correlationId`، مع `errors[]` لأخطاء التحقق. والعقد الكامل في
+[`openapi.json`](openapi.json).
 
-### الإعدادات
-
-كل الإعدادات تُمرَّر عبر متغيرات البيئة. profile `prod` لا يوفّر قيمًا
-افتراضية للأسرار ويرفض الإقلاع بدونها.
-
-| المتغير | الافتراضي (profile local/الافتراضي) | الوصف |
-|---|---|---|
-| `CAIRN_DB_URL` | `jdbc:postgresql://localhost:5432/cairn` | عنوان JDBC لقاعدة البيانات |
-| `CAIRN_DB_USER` | `cairn` | مستخدم قاعدة البيانات |
-| `CAIRN_DB_PASSWORD` | `cairn` | كلمة مرور قاعدة البيانات (إلزامية في `prod`) |
-| `CAIRN_DB_POOL_SIZE` | `10` (و`20` في `prod`) | أقصى حجم لمجمّع Hikari |
-| `CAIRN_PORT` | `8080` | منفذ HTTP |
-| `CAIRN_JWT_SECRET` | سرّ تطويري | مفتاح توقيع HS256 (32 بايت على الأقل؛ إلزامي في `prod`) |
-| `CAIRN_JWT_ISSUER` | `cairn` | قيمة `iss` التي تُتحقَّق |
-| `CAIRN_READER_ID` / `CAIRN_READER_SECRET` | `cairn-reader` / `reader-dev-secret` | عميل بدور reader |
-| `CAIRN_ATTESTOR_ID` / `CAIRN_ATTESTOR_SECRET` | `cairn-attestor` / `attestor-dev-secret` | عميل بدور attestor |
-| `CAIRN_ADMIN_ID` / `CAIRN_ADMIN_SECRET` | `cairn-admin` / `admin-dev-secret` | عميل بدور admin |
-| `CAIRN_RATE_LIMIT_PER_MINUTE` | `120` | معدل الطلبات لكل principal في الدقيقة |
-| `CAIRN_RATE_LIMIT_BURST` | `120` | حجم الانفجار (burst) |
-| `CAIRN_TRUST_MODE` | `STRICT` | وضع الثقة: `STRICT` يرفض الإلحاق غير الموقّع ومظاريف الإصدار 1، و`LEGACY` نافذة ترحيل تقبلها دون اعتبارها موثوقة |
-| `CAIRN_REQUIRE_CHECKPOINT` | `true` | اشتراط نقطة تحقق مطابقة للرأس قبل عرض `TRUSTED` |
-| `CAIRN_TRUST_FORWARDED_HEADERS` | `false` (و`true` في compose) | الثقة بترويسات `X-Forwarded-*` خلف وكيل |
-| `CAIRN_CORS_ORIGINS` | فارغ | أصول CORS المسموحة (مفصولة بفواصل) |
-| `CAIRN_TRACE_SAMPLE` | `0.1` | نسبة أخذ عينات التتبّع |
-| `CAIRN_OTLP_ENABLED` | `false` (و`true` في `prod`) | تفعيل تصدير OTLP |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | عنوان مجمّع OTLP |
-| `CAIRN_LOG_FORMAT` | `ecs` | صيغة سجل الكونسول |
-| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.1` / `unknown` | بيانات تُعرض في actuator `info` |
-
-ملاحظة: TTL للـ JWT مضبوط في `application.yml` على `15m`، والفاصل الزمني
-للتحقق من Flyway مُفعّل (`validate-on-migrate: true`)، و`ddl-auto: validate`
-(أي أن Hibernate لا ينشئ المخطط، بل يتحقق منه فقط).
-
-## التحقق
-
-على عتاد القياس (JDK 27.0.1.1، Maven 3.10.0، وDocker متاح):
+## البناء والاختبار
 
 ```sh
-$ mvn -B clean verify
-...
-[INFO] Tests run: 191, Failures: 0, Errors: 0, Skipped: 0     # surefire: unit + MockMvc
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0       # failsafe: Testcontainers
-[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1    # PostgresServiceIT، يحتاج CAIRN_IT_PG_URL
-[INFO] BUILD SUCCESS
+mvn -B clean verify
 ```
 
-تفصيل الاختبارات حسب الصنف، ومتجهات ML-DSA-65 المنشورة التي تستخدمها اختبارات
-التوقيع، وسبب تخطّي `PostgresServiceIT` ما لم يُضبط `CAIRN_IT_PG_URL`، ومهام CI التي
-تشغّل اختبارات التكامل على خادم حقيقي، في
-[docs/ar/VERIFICATION.md](docs/ar/VERIFICATION.md).
+يشغّل البناء 191 اختبار وحدة وAPI، و3 اختبارات تكامل Testcontainers مقابل
+`postgres:17-alpine`، واختبار خدمة PostgreSQL واحدًا يُتخطّى دون `CAIRN_IT_PG_URL`.
+التشغيل الحالي وتفصيل الأصناف في [docs/ar/VERIFICATION.md](docs/ar/VERIFICATION.md).
 
-## البنية
+## التوثيق
 
-```text
-dev.sifr.cairn
-├── domain/       canonical JSON, chain hashing, signature statements, verification
-├── persistence/  cairn, attestation, builder, key and checkpoint entities; repositories
-├── service/      use cases: create, append, verify, revoke, builders, keys, checkpoints
-├── api/          controllers, DTOs, RFC 7807 exception handler, problem writer
-├── security/     JWT authorities, issuer, entry point, rate limiter, correlation id
-├── config/       security chain, CORS, OpenAPI, properties, production guard
-└── observability/metrics and info contributor
-```
+- [البنية](docs/ar/ARCHITECTURE.md): شكل التشغيل، ومسار الطلب، ونموذج البيانات، وصيغة
+  السلسلة، والتزامن، والأمان، والرصد.
+- [طبقة الثقة](docs/ar/TRUST.md): البيانات والمفاتيح وحالات الثقة وشرط نقطة التحقق
+  وإلغاؤه الوحيد.
+- [نموذج التهديد](docs/ar/THREAT-MODEL.md): ما يُكشف وما لا يُكشف، والخطر المتبقي من
+  إعادة الصياغة الكاملة.
+- [التحقق](docs/ar/VERIFICATION.md): تغطية الاختبارات ومتجهات التوقيع وCI.
+- [التشغيل](docs/ar/OPERATIONS.md): الأهداف والإشارات وأنماط الفشل والإعدادات ودليل
+  التشغيل.
+- [سياسة الأمان](SECURITY.md)، و[سجل التغييرات](CHANGELOG.md)، و[الترخيص](LICENSE).
 
-**صيغة السلسلة.** للإفادة رقم *n*: `prevHash(n) = entryHash(n-1)`، مع
-`entryHash(0) = genesisHash = SHA-256(cairn header)`. صورة التجزئة مفصولة
-بأسطر ومُسبقة بالأطوال (`name:<utf8 byte length>:<value>`)، مع علامة null
-متميّزة عن النص الفارغ. تُقنَّن (canonicalise) الحمولات قبل التجزئة (مفاتيح
-مرتّبة، أرقام مُطبَّعة، تهريب أدنى)، والنص القانوني هو ما يُخزَّن ويُتحقَّق منه،
-لا كائن مُعاد تسلسله. ترتيب التوقيعات جزء من التجزئة.
-
-**لماذا ETag هو الإصدار.** كل من الطلبات المشروطة والقفل المتفائل يحتاج إلى
-مُدقِّق يتغيّر مع كل انتقال حالة. استخدم عدّاد `@Version` في JPA لكليهما يزيل
-صنفًا من الأخطاء حيث تنجح شرطية HTTP لكن كتابة قاعدة البيانات تُفقد.
-
-**لماذا يتطلب الإلحاق `If-Match`.** منتجان يلحقان بالـ cairn نفسه دون شرط
-مسبق قد يفرّعان رؤية المنتج للتاريخ بصمت. اشتراط ETag الحالي يجعل تعارض الكاتب
-الثاني صريحًا (`412`) بدلًا من ضمني.
-
-**لماذا لطبقة التوقيع إصدارها المستقل.** تبقى تجزئات الإفادات `cairn-chain-v1`، فتبقى
-السلاسل القائمة وأدوات التحقق دون اتصال صالحة. أما التوقيعات فمُصدَّرة بشكل منفصل:
-مظاريف الإصدار 1 تُقرأ للصفوف القديمة ولا تُتحقق أبدًا، ومظاريف الإصدار 2 تسمّي
-حزمتها وتوقّع بصمة SHA-512 مفصولة النطاق لبيان قانوني وتحمل المكوّنين الهجينين. وتُخزَّن
-البصمة في المغلف بصيغة `sha512:<base64url>`، فيُكشف عدم التطابق قبل أي عملية مفتاح
-عام.
-
-تفاصيل أكثر: [`docs/TRUST.md`](docs/TRUST.md) (بيانات التوقيع والمفاتيح ونقاط التحقق
-وحالات الثقة)، و[`docs/OPERATIONS.md`](docs/OPERATIONS.md) (أهداف SLO، أنماط الفشل،
-دليل التشغيل) و[`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) (ما تثبته السلسلة وما لا
-تثبته). النسخ العربية في [`docs/ar/TRUST.md`](docs/ar/TRUST.md) و
-[`docs/ar/OPERATIONS.md`](docs/ar/OPERATIONS.md) و
-[`docs/ar/THREAT-MODEL.md`](docs/ar/THREAT-MODEL.md).
-
-## القيود
-
-1. **الثقة تنتهي عند المفاتيح المسجّلة.** يثبت التحقق أن البيان وُقّع بمفتاح سجّله
-   `ADMIN` لذلك الباني، وأن المكوّنين تحقّقا، وأن المفتاح كان نشطًا وقت البيان. ولا
-   يثبت أن الباني كان صادقًا، ولا أن المفتاح بقي حيث هُيّئ، ولا أن المسند يصف ما حدث
-   فعلًا. التسجيل إثبات حيازة لا إثبات هوية: البانون يحددهم المشغّل، ولا ربط بلا
-   مفاتيح (keyless) أو عبر OIDC.
-2. **إعادة صياغة كاملة لا يمكن كشفها بالتجزئة وحدها.** فاعل يستطيع إعادة كتابة
-   كل إفادة والعدد والرأس يمكنه إنتاج سلسلة متسقة داخليًا.
-   `ChainVerifierTest#fullyReforgedChainIsInternallyConsistent` يوثّق هذا عمدًا.
-   طبقة نقاط التحقق هي التخفيف: نقطة تحقق موقّعة خارجيًا تحوّل إعادة الصياغة إلى عدم
-   تطابق في الرأس، لكن فقط إذا حفظ المدقّق نقطة التحقق خارج قاعدة البيانات وتحقق منها
-   هناك. ودون نقطة تحقق، مع بقاء الشرط على وضعه الافتراضي، لا يعرض الـ cairn الحالة
-   `TRUSTED` أبدًا.
-3. **المُصدِر المضمَّن للتشغيل المكتفي بذاته.** رموز HS256 تصدرها الخدمة من
-   أسرار العملاء المضبوطة. هذا مناسب للعروض والاختبارات، لكن النشر الإنتاجي
-   ينبغي أن يستخدم مزوّد OIDC خارجيًا بمفاتيح غير متماثلة؛ وحينها يُزال endpoint
-   الرموز وقائمة العملاء.
-4. **تحديد المعدل لكل نسخة وفي الذاكرة.** تُصفَّر الدلاء عند إعادة التشغيل،
-   وتسمح N نسخ بـ N ضعف المعدل المضبوط. إنه تحكم في القبول، لا حصة.
-5. **لا تعدد مستأجرين ولا تصريح لكل subject.** أي attestor قد يلحق بأي cairn،
-   وأي reader يقرأ كل شيء. لا حدود ملكية أو namespace.
-6. **لا حذف ولا ضوابط احتفاظ.** الإبطال حالة وليس محوًا؛ قد تحتوي الحمولات
-   بيانات وصفية حساسة ولا يوجد مسار تنقيح (redaction). الحمولات محدودة بـ
-   64 KiB بالحجم القانوني.
-7. **H2 ليست PostgreSQL.** profile الاختبار يستخدم H2 في وضع PostgreSQL على
-   الـ DDL نفسه، وهذا يلتقط انحدارات المخطط وSQL لكن لا سلوك المخطِّط ولا دلالات
-   التزامن ولا ميزات الإضافات. اختبارات تكامل PostgreSQL تغطي المخطط والسلسلة
-   على خادم حقيقي، لا الحمل.
-8. **لم تُشغَّل قياسات أداء.** هذا الملف لا يقدّم أي ادعاء عن زمن الاستجابة أو
-   الإنتاجية.
-9. **خدمة منطقة واحدة وكاتب واحد.** لا نسخ متماثل ولا انتخاب قائد ولا معالجة
-   تعارض بين المناطق؛ الصحة تعتمد على primary واحد في PostgreSQL.
-10. **ML-DSA من اعتمادية مثبَّتة.** يستخدم التحقق واجهة Bouncy Castle 1.87 الخفيفة.
-    ورفع هذا الإصدار تغيير متعمد لجذر الثقة، والسجل يتحقق فقط: يُقبل التوقيع الحتمي
-    والعشوائي معًا لأن FIPS 204 يسمح بكليهما.
-
-## ما لا يفعله
-
-لا شيء مما يلي موجود في هذا المستودع اليوم:
-
-- ربط هوية البانين بـ cosign أو sigstore keyless أو SPIFFE؛
-- النشر إلى سجل append-only بشهود مستقلين (Rekor أو سجل Merkle خارجي)؛
-- اكتشاف OpenID Connect ودعم المفاتيح غير المتماثلة لخادم الموارد؛
-- تحديد معدل موزّع (Redis أو على مستوى البوابة)؛
-- نطاقات تصريح لكل subject وعزل المستأجرين؛
-- سياسات احتفاظ وتنقيح وحجز قانوني؛
-- قياسات حمل وsoak وحقن أخطاء؛
-- ملفات Kubernetes أو Helm.
-
-## استكشاف الأخطاء
-
-| العرض | السبب المحتمل | المعالجة |
-|---|---|---|
-| `401` من `/api/v1/auth/token` | `clientId`/`clientSecret` خطأ، أو عميل تطويري مع profile `prod` | استخدم عميلًا مضبوطًا في `cairn.security.clients` |
-| `401` على كل الطلبات بعد النشر | تبديل `CAIRN_JWT_SECRET` دون إعادة إصدار الرموز | أعد إصدار الرموز؛ عمرها 15 دقيقة فقط |
-| الخدمة ترفض الإقلاع في `prod` | أسرار تطويرية أو مفقودة | اضبط كل متغيرات `.env.example`؛ `ProductionSafetyCheck` يشرح الحقل الناقص |
-| فشل Flyway عند الإقلاع | مخطط قاعدة البيانات لا يطابق الترحيلات | لا تعدّل `ddl-auto`؛ طابق `V1__initial_schema.sql` و`V2__trusted_provenance.sql` أو استعد نسخة متسقة |
-| `422` مع `signatureStatus` | المنتج يوقّع بيانًا مختلفًا، أو بمفتاح مسحوب/متقاعد، أو لا يرسل المكوّنين | صحّح البيان أو المفتاح؛ `STRIPPED_HYBRID` يعني مكوّنًا ناقصًا، و`PAYLOAD_DIGEST_MISMATCH` يعني أن الـ note أو الـ predicate أو الـ kind أو الـ builder لا يطابق ما وُقّع |
-| `409 duplicate-builder` أو `409 duplicate-key` | الاسم أو `keyId` مسجّل مسبقًا | استخدم الاسم أو المعرّف القائم أو اختر آخر |
-| `428 Precondition Required` | إلحاق بلا `If-Match` | أرسل ETag الحالي من `GET` أو من استجابة الإنشاء/التحقق |
-| `412 Precondition Failed` | ETag قديم | اقرأ ETag الحالي من ترويسة الاستجابة وأعد المحاولة |
-| `409 invalid-state` | الـ cairn مُبطَل | الإبطال نهائي؛ أنشئ cairn جديدًا |
-| `409 duplicate-cairn` | وجود `(subject, subjectDigest)` مسبقًا | استخدم الـ cairn القائم أو غيّر الـ digest |
-| `413 Payload Too Large` | الحمولة القانونية تتجاوز 64 KiB | قلّل الـ predicate أو قسّمه |
-| `429 Too Many Requests` | تجاوز حد 120/دقيقة لكل principal | انتظر `Retry-After` أو ارفع الحد أو انشر نسخًا |
-| `404` لمعرّف cairn | UUID غير موجود أو خطأ في الصيغة | تحقق من الـ UUID |
-| `400` مع `errors[]` | فشل تحقق (subject ليس URI، digest ليس `sha256:` + 64 hex، note > 2000 حرف) | صحّح الحقول المشار إليها |
-| بطء `GET /api/v1/cairns/{id}` | السلسلة كاملة تُعاد في استجابة واحدة | استخدم `/attestations` بصفحات للسلاسل الكبيرة |
-| فقدان البيانات في `local` | H2 في الذاكرة | استخدم PostgreSQL للاستمرارية |
-| اختبارات التكامل متخطّاة | Docker غير متاح | شغّل PostgreSQL واضبط `CAIRN_IT_PG_*` أو استخدم CI |
-| `address already in use` | المنفذ 8080 مشغول | غيّر `CAIRN_PORT` أو `--server.port` |
-| Swagger متاح للعامة | السلوك الافتراضي | عطّل springdoc في الإنتاج إن لزم |
-
-## روابط
-
-- [README بالإنجليزية](README.md)
-- [طبقة الثقة بالعربية](docs/ar/TRUST.md) · [English](docs/TRUST.md)
-- [دليل التشغيل بالعربية](docs/ar/OPERATIONS.md) · [English](docs/OPERATIONS.md)
-- [نموذج التهديد بالعربية](docs/ar/THREAT-MODEL.md) · [English](docs/THREAT-MODEL.md)
-- [التحقق بالعربية](docs/ar/VERIFICATION.md) · [English](docs/VERIFICATION.md)
-- [عقد OpenAPI](openapi.json)
-- [سياسة الأمان](SECURITY.md)
-- [الترخيص](LICENSE)
+النسخ الإنجليزية: [README](README.md)، و[البنية](docs/ARCHITECTURE.md)،
+و[الثقة](docs/TRUST.md)، و[نموذج التهديد](docs/THREAT-MODEL.md)،
+و[التحقق](docs/VERIFICATION.md)، و[التشغيل](docs/OPERATIONS.md).
 
 ## الترخيص
 
-MIT، راجع [LICENSE](LICENSE).
+MIT. Copyright (c) 2026 Mohamed Salahy. راجع [LICENSE](LICENSE).
 
 </div>
