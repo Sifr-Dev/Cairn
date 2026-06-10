@@ -2,19 +2,20 @@
 
 **Languages:** English | [العربية](ar/TRUST.md)
 
-This document describes the signature and checkpoint layer that sits on top of the
-hash chain, what it proves and what it does not. It matches the implementation in
-`dev.sifr.cairn.domain` and `dev.sifr.cairn.service`; where the two disagree, the code
-is right and this document is a bug.
+This is the only document that defines the checkpoint requirement and its opt-out.
+Other documents describe the signature layer or link here; if one of them restates
+the rule, this document wins. It matches the implementation in
+`dev.sifr.cairn.domain` and `dev.sifr.cairn.service`. Where the two disagree, the
+code is right and this document is a bug.
 
 ## What a signature covers
 
-Every statement is canonical JSON with sorted keys and no insignificant whitespace. The
-digest is domain separated so a statement from one purpose cannot be replayed as
+Every statement is canonical JSON with sorted keys and no insignificant whitespace.
+The digest is domain separated so a statement from one purpose cannot be replayed as
 another:
 
 ```
-digest = SHA-512( domain-tag || 0x00 || canonical-statement )
+digest = SHA-512(domain-tag || 0x00 || canonical-statement)
 ```
 
 | Purpose | Domain tag | Statement built by |
@@ -24,19 +25,19 @@ digest = SHA-512( domain-tag || 0x00 || canonical-statement )
 | Key registration | `cairn-key-registration-v2` | `SignaturePayload.keyRegistrationStatement` |
 
 Every statement names the suite (`hybrid-ml-dsa-65+ed25519`) and `"v":2`. The
-attestation statement also carries the exact canonical payload text and its SHA-256, so
-a signature cannot be moved to a re-encoded copy of the same object. Sequence numbers
-are deliberately absent: the registry assigns them after the builder signs.
+attestation statement also carries the exact canonical payload text and its SHA-256,
+so a signature cannot be moved to a re-encoded copy of the same object. Sequence
+numbers are deliberately absent: the registry assigns them after the builder signs.
 
 The 64-byte digest is signed twice, over the same bytes:
 
-- **ML-DSA-65** (FIPS 204) over the digest bytes with an empty context string. FIPS 204
-  builds the representative as `0x00 || len(ctx) || ctx || M`; Cairn always uses the
-  empty context and never accepts a client supplied one.
+- **ML-DSA-65** (FIPS 204) over the digest bytes with an empty context string. FIPS
+  204 builds the representative as `0x00 || len(ctx) || ctx || M`; Cairn always uses
+  the empty context and never accepts a client supplied one.
 - **Ed25519** (RFC 8032) over the digest bytes.
 
-Both must verify. There is no Ed25519-only or ML-DSA-only success: an envelope with one
-component is `STRIPPED_HYBRID`, and a suite this build does not implement is
+Both must verify. There is no Ed25519-only or ML-DSA-only success: an envelope with
+one component is `STRIPPED_HYBRID`, and a suite this build does not implement is
 `UNKNOWN_ALGORITHM`. Both are reported as `422` with a `signatureStatus` extension.
 
 The digest is stored in the envelope as `sha512:<unpadded base64url>`. On append the
@@ -59,13 +60,14 @@ earlier releases. It is bound into the chain and reported, but it is never
 cryptographically verified and never produces `SIGNATURE_VERIFIED`.
 
 The chain itself is unchanged: entry hashes remain `cairn-chain-v1` with SHA-256. The
-signature layer is versioned separately so old chains and offline verifiers keep working.
+signature layer is versioned separately so old chains and offline verifiers keep
+working.
 
 ## Keys
 
-A key is registered with a proof of possession: both public keys plus an ML-DSA-65 and
-an Ed25519 signature over the key registration statement. The registry verifies the
-proof and rejects the key if either component fails.
+A key is registered with a proof of possession: both public keys plus an ML-DSA-65
+and an Ed25519 signature over the key registration statement. The registry verifies
+the proof and rejects the key if either component fails.
 
 | Status | Meaning |
 |---|---|
@@ -73,13 +75,13 @@ proof and rejects the key if either component fails.
 | `RETIRED` | replaced by a rotation; new statements are refused, old ones still verify as `VALID_RETIRED_KEY` |
 | `REVOKED` | untrusted; statements carrying it report `REVOKED_KEY` |
 
-Purpose is `ATTESTATION`, `CHECKPOINT` or `BOTH`. Rows are never deleted, so the history
-of trust decisions stays inspectable even after a key is revoked. The registry holds
-public keys only and has no signing endpoint.
+Purpose is `ATTESTATION`, `CHECKPOINT` or `BOTH`. Rows are never deleted, so the
+history of trust decisions stays inspectable even after a key is revoked. The registry
+holds public keys only and has no signing endpoint.
 
 ## Trust states
 
-Verification reports three independent answers instead of one:
+Verification reports independent answers instead of one:
 
 | Field | Values |
 |---|---|
@@ -88,15 +90,46 @@ Verification reports three independent answers instead of one:
 | `checkpointState` | `NONE`, `CHECKPOINT_MISSING`, `CHECKPOINT_VERIFIED`, `CHECKPOINT_MISMATCH`, `CHECKPOINT_INVALID`, `CHECKPOINT_UNKNOWN_KEY`, `CHECKPOINT_REVOKED_KEY` |
 | `trustState` | `UNVERIFIED`, `CHAIN_ONLY`, `TRUSTED`, `DISTRUSTED` |
 
-A cairn is `TRUSTED` when the chain is intact, every signature verifies and the latest
-checkpoint is valid and matches the current head. A broken chain, a bad checkpoint or an
-invalid signature is `DISTRUSTED`; verified signatures without a checkpoint are
-`CHAIN_ONLY`. The stored cairn status follows the same rule: `TRUSTED`, `CHAIN_INTACT`,
-`FAILED`, `UNVERIFIED` or `REVOKED`.
+`UNVERIFIED` means the chain is empty or nothing has been verified. `CHAIN_ONLY` means
+the linkage is intact, but the signatures are not fully verified or no checkpoint exists
+while the checkpoint requirement is on. `DISTRUSTED` means the chain is broken, a
+signature is invalid or revoked, or a stored checkpoint cannot be verified or does not
+match the current head.
 
-`cairn.trust.require-checkpoint-for-trusted=false` drops the checkpoint condition for
-deployments that anchor the head elsewhere, in which case verified signatures alone are
-enough for `TRUSTED`. The default is `true`.
+The stored cairn status follows the same decision: `TRUSTED`, `CHAIN_INTACT`,
+`FAILED`, `UNVERIFIED` or `REVOKED`. `REVOKED` is terminal and is preserved by later
+verification runs.
+
+## The checkpoint requirement and the opt-out
+
+This section is the single definition of both properties.
+
+A cairn is `TRUSTED` only when all three conditions hold:
+
+1. the stored chain recomputes to the recorded head and count (`CHAIN_INTACT`);
+2. every attestation reports `SIGNATURE_VERIFIED` against an active or retired
+   registered key, with both hybrid components present;
+3. the latest checkpoint is `CHECKPOINT_VERIFIED`, its key is registered for
+   checkpoints, and its head hash and attestation count equal the current head hash
+   and count.
+
+If conditions 1 and 2 hold but no checkpoint exists, the result is `CHAIN_ONLY` with
+`checkpointState=CHECKPOINT_MISSING`. A checkpoint that exists but does not match the
+current head is `CHECKPOINT_MISMATCH` and the cairn is `DISTRUSTED`; a checkpoint with
+an invalid signature, unknown key or revoked key is also `DISTRUSTED`.
+
+`cairn.trust.require-checkpoint-for-trusted=false`, or the environment variable
+`CAIRN_REQUIRE_CHECKPOINT=false`, is the only opt-out. When it is set, a missing
+checkpoint is treated as satisfied, so conditions 1 and 2 alone can reach `TRUSTED`.
+The opt-out does not relax any other condition: a checkpoint that exists must still
+verify and match, an invalid signature is still `DISTRUSTED`, and a broken chain is
+still `DISTRUSTED`. The default is `true`.
+
+The opt-out exists for a deployment that anchors the head in another system it trusts
+at least as much, for example a separate KMS, an HSM-backed signing service or an
+independent log. It gives up detection of a full re-forge by anyone who can rewrite
+every row and the recorded head. A signature stored in the same database as the data
+it protects does not replace the checkpoint.
 
 ## Strict and legacy mode
 
