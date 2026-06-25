@@ -81,7 +81,7 @@ public class CairnController {
     @PostMapping
     @PreAuthorize("hasRole('ATTESTOR')")
     @Operation(summary = "Create a cairn",
-            description = "Registers an immutable provenance header for one artifact digest. The genesis hash commits to the header.")
+            description = "Registers an immutable provenance header for one artifact digest. The genesis hash commits to the subject, digest and media type.")
     @SecurityRequirement(name = "bearer-jwt")
     public ResponseEntity<CairnResponse> create(@Valid @RequestBody CreateCairnRequest request,
                                                 @AuthenticationPrincipal Jwt jwt) {
