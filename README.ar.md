@@ -1,6 +1,6 @@
 <div dir="rtl" align="right">
 
-<img src="assets/mark.svg" alt="Sifr" width="64" />
+<p align="center"><img src="assets/brand/product.svg" alt="Cairn" width="64" height="64"></p>
 
 # Cairn
 
@@ -213,6 +213,8 @@ mvn -B clean verify
 النسخ الإنجليزية: [README](README.md)، و[البنية](docs/ARCHITECTURE.md)،
 و[الثقة](docs/TRUST.md)، و[نموذج التهديد](docs/THREAT-MODEL.md)،
 و[التحقق](docs/VERIFICATION.md)، و[التشغيل](docs/OPERATIONS.md).
+
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="assets/brand/lockup-horizontal-light.svg"><img src="assets/brand/lockup-horizontal-dark.svg" alt="Sifr" width="240"></picture><br><sub><a href="https://sifr.is-a.dev/p/cairn/">Cairn</a> · part of <a href="https://sifr.is-a.dev">Sifr</a></sub></p>
 
 ## الترخيص
 
