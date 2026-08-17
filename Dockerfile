@@ -24,7 +24,7 @@ RUN apt-get update \
     && useradd --system --gid cairn --home-dir /app --shell /usr/sbin/nologin cairn
 
 WORKDIR /app
-COPY --from=build /workspace/target/cairn.jar /app/cairn.jar
+COPY --from=build /workspace/target/cairn-*.jar /app/cairn.jar
 
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
     CAIRN_LOG_FORMAT=ecs

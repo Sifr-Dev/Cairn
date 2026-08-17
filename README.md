@@ -80,7 +80,7 @@ that signs the canonical statement.
 
 ```sh
 mvn -q -DskipTests package
-java -jar target/cairn.jar --spring.profiles.active=local --cairn.trust.mode=LEGACY
+java -jar target/cairn-*.jar --spring.profiles.active=local --cairn.trust.mode=LEGACY
 ```
 
 In another shell, mint a token and create a cairn. The development clients are listed

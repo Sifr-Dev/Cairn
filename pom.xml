@@ -26,6 +26,22 @@
     </license>
   </licenses>
 
+  <developers>
+    <developer>
+      <id>Sifr-Dev</id>
+      <name>SIFR</name>
+      <email>mohamedabdullahsalahy@proton.me</email>
+      <url>https://github.com/Sifr-Dev</url>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/Sifr-Dev/Cairn.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/Sifr-Dev/Cairn.git</developerConnection>
+    <url>https://github.com/Sifr-Dev/Cairn</url>
+    <tag>HEAD</tag>
+  </scm>
+
   <properties>
     <java.version>27</java.version>
     <maven.compiler.release>27</maven.compiler.release>
@@ -144,7 +160,6 @@
   </dependencies>
 
   <build>
-    <finalName>cairn</finalName>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>
@@ -185,4 +200,91 @@
       </plugin>
     </plugins>
   </build>
+
+  <!--
+    Release profile: activates the Central Portal publishing wiring, signed
+    artifacts, and the sources/Javadoc attachments that Central requires.
+    The default build neither signs nor deploys. Once the dev.sifr namespace is
+    verified and a signing key plus a `central` server token exist, run:
+      mvn deploy -P release
+    The deployment is uploaded and validated but not auto-published.
+  -->
+  <profiles>
+    <profile>
+      <id>release</id>
+
+      <distributionManagement>
+        <repository>
+          <id>central</id>
+          <name>Maven Central Portal</name>
+          <url>https://central.sonatype.com/api/v1/publisher/deployments/</url>
+        </repository>
+      </distributionManagement>
+
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.4.0</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <doclint>none</doclint>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <configuration>
+                  <gpgArguments>
+                    <arg>--pinentry-mode</arg>
+                    <arg>loopback</arg>
+                  </gpgArguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>false</autoPublish>
+              <waitUntil>validated</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
