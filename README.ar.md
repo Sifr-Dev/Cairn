@@ -73,7 +73,7 @@ Cairn سجلّ. ليس نظام بناء ولا محرّك سياسات ولا �
 
 ```sh
 mvn -q -DskipTests package
-java -jar target/cairn.jar --spring.profiles.active=local --cairn.trust.mode=LEGACY
+java -jar target/cairn-*.jar --spring.profiles.active=local --cairn.trust.mode=LEGACY
 ```
 
 في طرفية أخرى، أصدر رمزًا وأنشئ cairn. عملاء التطوير مدرجون في `application.yml`،
