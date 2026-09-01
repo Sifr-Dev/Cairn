@@ -1,0 +1,8 @@
+cairn (0.1.1-1) unstable; urgency=medium
+
+  * Initial distribution packaging for Cairn 0.1.1.
+  * Install the runnable Spring Boot jar under /usr/share/java/cairn/ and
+    the cairn launcher under /usr/bin.
+  * Ship the English documentation set under /usr/share/doc/cairn/.
+
+ -- SIFR <mohamedabdullahsalahy@proton.me>  Thu, 03 Dec 2026 00:00:00 +0000

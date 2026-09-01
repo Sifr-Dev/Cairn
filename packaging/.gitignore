@@ -1,0 +1,10 @@
+# Build outputs. The recipes under this directory are tracked; the staging
+# tree, the generated control file and the built packages are not.
+
+debian/cairn/
+debian/out/
+debian/files
+debian/*.substvars
+*.deb
+*.rpm
+result

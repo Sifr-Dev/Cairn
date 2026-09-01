@@ -1,0 +1,46 @@
+#!/usr/bin/make -f
+# Binary package build for Cairn.
+#
+# packaging/debian is the Debian packaging directory, so the build is driven
+# from packaging/ with:
+#   make -f debian/rules binary            (or ./debian/build-deb.sh)
+#   dpkg-buildpackage -b -us -uc -d
+#
+# The rules file packages an already built runnable jar. If the jar is absent,
+# "build" compiles it from this checkout with Maven; no source is downloaded
+# from Maven Central at package time.
+
+DEBIAN := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+REPO := $(abspath $(DEBIAN)/../..)
+VERSION := $(shell awk '/<artifactId>cairn<\/artifactId>/{seen=1} seen && /<version>/{gsub(/.*<version>|<\/version>.*/,""); print; exit}' $(REPO)/pom.xml)
+PKG := $(DEBIAN)/cairn
+JAR := $(REPO)/target/cairn-$(VERSION).jar
+OUT ?= $(DEBIAN)/..
+
+.PHONY: all build binary clean
+all: build
+
+build:
+	@if [ ! -f "$(JAR)" ]; then \
+		echo "cairn: $(JAR) is missing, building it with Maven"; \
+		cd "$(REPO)" && mvn -B -ntp -DskipTests package; \
+	fi
+
+binary: build
+	rm -rf "$(PKG)"
+	install -d "$(PKG)/DEBIAN" \
+		"$(PKG)/usr/share/java/cairn" \
+		"$(PKG)/usr/bin" \
+		"$(PKG)/usr/share/doc/cairn"
+	install -m 0644 "$(JAR)" "$(PKG)/usr/share/java/cairn/cairn.jar"
+	install -m 0755 "$(REPO)/packaging/launcher/cairn" "$(PKG)/usr/bin/cairn"
+	install -m 0644 "$(DEBIAN)/copyright" "$(PKG)/usr/share/doc/cairn/copyright"
+	install -m 0644 "$(REPO)/README.md" "$(PKG)/usr/share/doc/cairn/README.md"
+	install -m 0644 "$(REPO)/CHANGELOG.md" "$(PKG)/usr/share/doc/cairn/CHANGELOG.md"
+	install -m 0644 "$(REPO)/LICENSE" "$(PKG)/usr/share/doc/cairn/LICENSE"
+	install -m 0644 $(REPO)/docs/*.md "$(PKG)/usr/share/doc/cairn/"
+	cd "$(DEBIAN)/.." && dpkg-gencontrol -pcairn -P"$(PKG)"
+	dpkg-deb --build --root-owner-group "$(PKG)" "$(OUT)"
+
+clean:
+	rm -rf "$(PKG)" "$(DEBIAN)/files" "$(DEBIAN)/cairn.substvars"

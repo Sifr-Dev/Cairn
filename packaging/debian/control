@@ -1,0 +1,24 @@
+Source: cairn
+Section: net
+Priority: optional
+Maintainer: SIFR <mohamedabdullahsalahy@proton.me>
+Build-Depends: openjdk-27-jdk-headless | default-jdk-headless, maven
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/Sifr-Dev/Cairn
+Vcs-Git: https://github.com/Sifr-Dev/Cairn.git
+Vcs-Browser: https://github.com/Sifr-Dev/Cairn
+
+Package: cairn
+Architecture: all
+Depends: default-jre-headless | java27-runtime-headless
+Description: tamper-evident artifact provenance registry
+ Cairn records append-only, signed attestation chains for build artefacts and
+ exposes them through an authenticated HTTP API. Entries are immutable once
+ written, and hybrid ML-DSA-65 (FIPS 204) plus Ed25519 (RFC 8032) signatures
+ bind each attestation to a registered builder identity.
+ .
+ This package installs the runnable Spring Boot jar under
+ /usr/share/java/cairn/ and the cairn launcher under /usr/bin. It does not
+ install PostgreSQL, a JWT secret or a service manager unit; see
+ /usr/share/doc/cairn/OPERATIONS.md before starting it.
