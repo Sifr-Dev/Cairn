@@ -1,0 +1,75 @@
+#!/bin/sh
+# Cairn launcher.
+#
+# The distribution packages install the runnable Spring Boot jar at
+# /usr/share/java/cairn/cairn.jar. This wrapper adds a small, database-free
+# help/version surface and then hands every other argument to the jar.
+
+set -eu
+
+VERSION="0.1.1"
+JAR="${CAIRN_JAR:-/usr/share/java/cairn/cairn.jar}"
+
+usage() {
+	cat <<'EOF'
+Cairn - tamper-evident artifact provenance registry
+
+Usage:
+  cairn [--help] [--version] [application arguments...]
+
+The launcher starts the Spring Boot service. With no arguments it listens on
+port 8080 (CAIRN_PORT) and expects PostgreSQL (CAIRN_DB_URL, CAIRN_DB_USER,
+CAIRN_DB_PASSWORD). The "local" Spring profile uses an in-memory H2 database:
+
+  CAIRN_JAR=/usr/share/java/cairn/cairn.jar \
+    java -jar "$CAIRN_JAR" --spring.profiles.active=local
+
+Environment:
+  CAIRN_JAR             path to the runnable jar
+  CAIRN_JAVA_OPTS       extra JVM options
+  JAVA_HOME             JDK/JRE to use instead of java from PATH
+  CAIRN_PORT            HTTP port (default 8080)
+  CAIRN_DB_URL          JDBC URL (default jdbc:postgresql://localhost:5432/cairn)
+  CAIRN_DB_USER         database user (default cairn)
+  CAIRN_DB_PASSWORD     database password
+  CAIRN_JWT_SECRET      JWT signing secret; required by the prod profile
+  CAIRN_LOG_FORMAT      ecs (default) or another Spring Boot structured format
+
+Endpoints: /actuator/health, /actuator/health/readiness, /actuator/prometheus,
+/v3/api-docs and /swagger-ui.html.
+
+Documentation: /usr/share/doc/cairn/ (README.md, OPERATIONS.md, TRUST.md,
+THREAT-MODEL.md, VERIFICATION.md, ARCHITECTURE.md).
+EOF
+}
+
+case "${1:-}" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-V | --version)
+		printf 'cairn %s\n' "$VERSION"
+		exit 0
+		;;
+esac
+
+if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/java" ]; then
+	JAVA="${JAVA_HOME}/bin/java"
+else
+	JAVA="java"
+fi
+
+if ! command -v "$JAVA" >/dev/null 2>&1; then
+	printf 'cairn: no java runtime found (set JAVA_HOME or install a JRE 27+)\n' >&2
+	exit 1
+fi
+
+if [ ! -r "$JAR" ]; then
+	printf 'cairn: runnable jar not found at %s (set CAIRN_JAR)\n' "$JAR" >&2
+	exit 1
+fi
+
+# CAIRN_JAVA_OPTS is intentionally word-split: it carries multiple JVM flags.
+# shellcheck disable=SC2086
+exec "$JAVA" ${CAIRN_JAVA_OPTS:-} -jar "$JAR" "$@"
