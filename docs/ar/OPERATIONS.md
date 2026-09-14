@@ -156,7 +156,7 @@ Flyway إلى الأمام فقط ولا توجد ترحيلات عكسية، ل
 | `CAIRN_OTLP_ENABLED` | `false` (`true` في `prod`) | تصدير OTLP |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | عنوان مجمّع OTLP |
 | `CAIRN_LOG_FORMAT` | `ecs` | صيغة سجل الكونسول |
-| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.1` / `unknown` | قيم يعرضها actuator `info` |
+| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.2` / `unknown` | قيم يعرضها actuator `info` |
 
 TTL للـ JWT مضبوط في `application.yml` على `15m`. والتحقق من Flyway مفعّل عند
 الترحيل، و`ddl-auto: validate` يعني أن Hibernate لا ينشئ المخطط.

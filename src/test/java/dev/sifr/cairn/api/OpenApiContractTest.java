@@ -52,7 +52,8 @@ class OpenApiContractTest extends AbstractApiTest {
                 .andReturn().getResponse().getContentAsString());
 
         assertThat(spec.get("openapi").stringValue()).startsWith("3.");
-        assertThat(spec.get("info").get("version").stringValue()).isEqualTo("0.1.1");
+        assertThat(spec.get("info").get("version").stringValue())
+                .isEqualTo(System.getProperty("cairn.version", "unknown"));
         assertThat(spec.get("components").get("securitySchemes").get("bearer-jwt").get("scheme").stringValue())
                 .isEqualTo("bearer");
 

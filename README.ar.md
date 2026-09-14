@@ -11,6 +11,8 @@
 [![CI](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+**الإصدار الحالي:** 0.1.2 ([سجل التغييرات](CHANGELOG.md))
+
 **اللغات:** [English](README.md) | العربية
 
 ## ما هو Cairn

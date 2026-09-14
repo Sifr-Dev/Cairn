@@ -9,6 +9,8 @@ attestations, hybrid ML-DSA-65 + Ed25519 signatures, externally signed checkpoin
 [![CI](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+**Current release:** 0.1.2 ([changelog](CHANGELOG.md))
+
 **Languages:** English | [العربية](README.ar.md)
 
 ## What it is
