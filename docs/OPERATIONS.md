@@ -159,7 +159,7 @@ defaults for credentials and refuses to start without them.
 | `CAIRN_OTLP_ENABLED` | `false` (`true` in `prod`) | OTLP export |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | OTLP collector endpoint |
 | `CAIRN_LOG_FORMAT` | `ecs` | Console log format |
-| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.1` / `unknown` | Values exposed by actuator `info` |
+| `CAIRN_VERSION` / `CAIRN_GIT_COMMIT` | `0.1.2` / `unknown` | Values exposed by actuator `info` |
 
 The JWT TTL is set in `application.yml` to `15m`. Flyway validation is enabled on
 migrate, and `ddl-auto: validate` means Hibernate never creates the schema.
