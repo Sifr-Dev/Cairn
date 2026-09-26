@@ -13,11 +13,11 @@
 # build stays offline.
 maven.buildMavenPackage rec {
   pname = "cairn";
-  version = "0.1.1";
+  version = "0.1.2";
 
   src = fetchurl {
     url = "https://github.com/Sifr-Dev/Cairn/archive/refs/tags/v${version}.tar.gz";
-    hash = "sha256-a6US1lUTOq9u1A3T6GVutmfpClzIawXy2sIguVv0BJw=";
+    hash = "sha256-usVuKTfqZ4Wimc5Bes5fIX6ZDoOdAPV+6rrUoVIUVKs=";
   };
 
   # Fill this from the "got: sha256-..." value printed by the first
