@@ -1,5 +1,5 @@
 Name:           cairn
-Version:        0.1.1
+Version:        0.1.2
 Release:        0
 Summary:        Tamper-evident artifact provenance registry
 
@@ -54,6 +54,12 @@ install -m 0644 LICENSE %{buildroot}%{_datadir}/licenses/cairn/LICENSE
 %license %{_datadir}/licenses/cairn/LICENSE
 
 %changelog
+* Thu Dec 03 2026 SIFR <mohamedabdullahsalahy@proton.me> - 0.1.2-0
+- New upstream release 0.1.2.
+- Trust document consolidation, genesis-hash accuracy fix and the Arabic
+  deep documents.
+- Central release profile and the tag-driven release workflow.
+
 * Thu Dec 03 2026 SIFR <mohamedabdullahsalahy@proton.me> - 0.1.1-0
 - Initial openSUSE package for Cairn 0.1.1.
 - Install the runnable Spring Boot jar under /usr/share/java/cairn.
