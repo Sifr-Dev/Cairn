@@ -46,7 +46,7 @@ PostgreSQL.
 | سلوك الخدمة | 15 | `CairnServiceTest` |
 | التحقق من التوقيع الهجين | 10 + 4 + 8 | `HybridSignatureVerifierTest`، `HybridSignatureVectorsTest`، `HybridAttestationApiTest` |
 | البيانات والمظاريف | 4 + 8 | `SignaturePayloadTest`، `SignatureEnvelopeTest` |
-| البانون ودورة حياة المفاتيح | 5 | `BuilderApiTest` |
+| البنّاؤون ودورة حياة المفاتيح | 5 | `BuilderApiTest` |
 | نقاط التحقق وحالات الثقة | 6 + 1 | `CheckpointApiTest`، `HybridTrustWithoutCheckpointApiTest` |
 | سباكة الأمان | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`، `CorrelationIdFilterTest`، `ProductionSafetyCheckTest` |
 
