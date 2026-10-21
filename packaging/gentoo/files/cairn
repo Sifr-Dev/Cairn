@@ -8,7 +8,6 @@
 set -eu
 
 VERSION="0.1.2"
-JAR="${CAIRN_JAR:-/usr/share/java/cairn/cairn.jar}"
 
 usage() {
 	cat <<'EOF'
@@ -53,6 +52,20 @@ case "${1:-}" in
 		exit 0
 		;;
 esac
+
+# Resolve the jar next to the launcher first, so a Nix store prefix works
+# without environment variables, then fall back to the FHS location used by
+# the deb and rpm packages.
+if [ -n "${CAIRN_JAR:-}" ]; then
+	JAR="$CAIRN_JAR"
+else
+	self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+	if [ -r "$self_dir/../share/java/cairn/cairn.jar" ]; then
+		JAR="$self_dir/../share/java/cairn/cairn.jar"
+	else
+		JAR="/usr/share/java/cairn/cairn.jar"
+	fi
+fi
 
 if [ -n "${JAVA_HOME:-}" ] && [ -x "${JAVA_HOME}/bin/java" ]; then
 	JAVA="${JAVA_HOME}/bin/java"

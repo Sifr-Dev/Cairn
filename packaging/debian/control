@@ -2,7 +2,7 @@ Source: cairn
 Section: net
 Priority: optional
 Maintainer: SIFR <mohamedabdullahsalahy@proton.me>
-Build-Depends: openjdk-27-jdk-headless | default-jdk-headless, maven
+Build-Depends: openjdk-27-jdk-headless, maven
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/Sifr-Dev/Cairn
@@ -11,7 +11,7 @@ Vcs-Browser: https://github.com/Sifr-Dev/Cairn
 
 Package: cairn
 Architecture: all
-Depends: default-jre-headless | java27-runtime-headless
+Depends: openjdk-27-jre-headless | java27-runtime-headless
 Description: tamper-evident artifact provenance registry
  Cairn records append-only, signed attestation chains for build artefacts and
  exposes them through an authenticated HTTP API. Entries are immutable once
