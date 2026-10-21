@@ -20,9 +20,9 @@ maven.buildMavenPackage rec {
     hash = "sha256-usVuKTfqZ4Wimc5Bes5fIX6ZDoOdAPV+6rrUoVIUVKs=";
   };
 
-  # Fill this from the "got: sha256-..." value printed by the first
-  # `nix-build` (see packaging/README.md).
-  mvnHash = lib.fakeHash;
+  # Fixed-output hash of the Maven dependency repository. To refresh it, run
+  # the build with lib.fakeHash and copy the "got" value from the error.
+  mvnHash = "sha256-XIlkMX++3m4WLegB/aT1/2K1V4jHE1yAwPquoN6sPuw=";
   mvnJdk = jdk27_headless;
   mvnParameters = "-DskipTests";
 
@@ -32,8 +32,15 @@ maven.buildMavenPackage rec {
   installPhase = ''
     runHook preInstall
 
-    jar=$(ls target/cairn-*.jar target/cairn.jar 2>/dev/null \
-      | grep -v '\.original$' | head -n1)
+    jar=
+    for candidate in target/cairn-*.jar target/cairn.jar; do
+      [ -f "$candidate" ] || continue
+      case "$candidate" in
+        *.original) continue ;;
+      esac
+      jar="$candidate"
+      break
+    done
     test -n "$jar"
 
     install -Dm644 "$jar" "$out/share/java/cairn/cairn.jar"

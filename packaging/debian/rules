@@ -15,7 +15,7 @@ REPO := $(abspath $(DEBIAN)/../..)
 VERSION := $(shell awk '/<artifactId>cairn<\/artifactId>/{seen=1} seen && /<version>/{gsub(/.*<version>|<\/version>.*/,""); print; exit}' $(REPO)/pom.xml)
 PKG := $(DEBIAN)/cairn
 JAR := $(REPO)/target/cairn-$(VERSION).jar
-OUT ?= $(DEBIAN)/..
+OUT ?= $(CURDIR)/..
 
 .PHONY: all build binary clean
 all: build
