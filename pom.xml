@@ -46,6 +46,12 @@
     <java.version>27</java.version>
     <maven.compiler.release>27</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Reproducible build stamp: the v0.1.2 release commit time
+         (02fd305, 2026-12-03T02:10:43+02:00). Maven and the Spring Boot
+         plugins stamp archive entries and build-info.properties with this
+         value instead of the wall clock, so two builds of the same tree
+         produce byte-identical jars. Bump it with the next release. -->
+    <project.build.outputTimestamp>2026-12-03T00:10:43Z</project.build.outputTimestamp>
     <springdoc.version>3.2.1</springdoc.version>
     <!-- Current maintained release with FIPS 204 ML-DSA and Ed25519 in the
          lightweight API. Keep this pinned; the trust root must not float. -->
