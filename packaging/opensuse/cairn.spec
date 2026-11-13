@@ -23,7 +23,7 @@ bind each attestation to a registered builder identity.
 
 This package installs the runnable Spring Boot jar and the cairn launcher.
 It does not install PostgreSQL, a JWT secret or a systemd unit; see
-/usr/share/doc/cairn/OPERATIONS.md before starting the service.
+/usr/share/doc/cairn/docs/OPERATIONS.md before starting the service.
 
 %prep
 %autosetup -n Cairn-%{version}

@@ -37,8 +37,9 @@ Environment:
 Endpoints: /actuator/health, /actuator/health/readiness, /actuator/prometheus,
 /v3/api-docs and /swagger-ui.html.
 
-Documentation: /usr/share/doc/cairn/ (README.md, OPERATIONS.md, TRUST.md,
-THREAT-MODEL.md, VERIFICATION.md, ARCHITECTURE.md).
+Documentation: /usr/share/doc/cairn/ (README.md, CHANGELOG.md) and
+/usr/share/doc/cairn/docs/ (ARCHITECTURE.md, OPERATIONS.md, THREAT-MODEL.md,
+TRUST.md, VERIFICATION.md) with the Arabic editions under docs/ar/.
 EOF
 }
 
