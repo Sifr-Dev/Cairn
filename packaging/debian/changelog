@@ -6,7 +6,8 @@ cairn (0.1.2-1) unstable; urgency=medium
     workflow.
   * Install the runnable Spring Boot jar under /usr/share/java/cairn/ and
     the cairn launcher under /usr/bin.
-  * Ship the English documentation set under /usr/share/doc/cairn/.
+  * Ship the full documentation set, English and Arabic, under
+    /usr/share/doc/cairn/docs/ so it matches the RPM and Nix payloads.
 
  -- SIFR <mohamedabdullahsalahy@proton.me>  Thu, 03 Dec 2026 00:00:00 +0000
 

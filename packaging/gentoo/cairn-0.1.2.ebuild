@@ -40,4 +40,6 @@ src_install() {
 	fi
 	docinto docs
 	dodoc docs/*.md
+	docinto docs/ar
+	dodoc docs/ar/*.md
 }
