@@ -21,4 +21,4 @@ Description: tamper-evident artifact provenance registry
  This package installs the runnable Spring Boot jar under
  /usr/share/java/cairn/ and the cairn launcher under /usr/bin. It does not
  install PostgreSQL, a JWT secret or a service manager unit; see
- /usr/share/doc/cairn/OPERATIONS.md before starting it.
+ /usr/share/doc/cairn/docs/OPERATIONS.md before starting it.

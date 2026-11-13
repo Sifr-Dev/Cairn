@@ -38,7 +38,9 @@ binary: build
 	install -m 0644 "$(REPO)/README.md" "$(PKG)/usr/share/doc/cairn/README.md"
 	install -m 0644 "$(REPO)/CHANGELOG.md" "$(PKG)/usr/share/doc/cairn/CHANGELOG.md"
 	install -m 0644 "$(REPO)/LICENSE" "$(PKG)/usr/share/doc/cairn/LICENSE"
-	install -m 0644 $(REPO)/docs/*.md "$(PKG)/usr/share/doc/cairn/"
+	if [ -d "$(REPO)/docs" ]; then \
+		cp -pr "$(REPO)/docs" "$(PKG)/usr/share/doc/cairn/docs"; \
+	fi
 	cd "$(DEBIAN)/.." && dpkg-gencontrol -pcairn -P"$(PKG)"
 	dpkg-deb --build --root-owner-group "$(PKG)" "$(OUT)"
 
