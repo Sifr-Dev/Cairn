@@ -30,7 +30,7 @@ PostgreSQL.
 
 | المجال | الاختبارات | الصنف |
 |---|---|---|
-| JSON القانوني والتجزئة | 9 + 13 | `CanonicalJsonTest`، `ChainHasherTest` |
+| JSON المعياري والتجزئة | 9 + 13 | `CanonicalJsonTest`، `ChainHasherTest` |
 | سلامة السلسلة والعبث | 12 | `ChainVerifierTest` |
 | دلالات ETag | 7 | `ETagsTest` |
 | عقد HTTP (CRUD، 304، 412، 428، 400، 405، 415، 413) | 16 | `CairnCrudApiTest` |
