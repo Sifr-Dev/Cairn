@@ -208,12 +208,18 @@ Coverage of the required areas, by test class:
 | service behaviour | 15 | `CairnServiceTest` |
 | security plumbing | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`, `CorrelationIdFilterTest`, `ProductionSafetyCheckTest` |
 
-The four skipped integration tests are `PostgresContainerIT` (Testcontainers) and
-`PostgresServiceIT` (environment-provided PostgreSQL). **Docker is not installed on
-this machine** (`docker: command not found`), so they skipped locally; they run in CI,
-where the `verify` job has Docker for Testcontainers and the `postgres` job runs the
-service-backed test against a PostgreSQL 17 service. The `local` profile run above did
-execute against H2 in PostgreSQL mode with the same Flyway migration.
+The four skipped integration tests are `PostgresContainerIT` (3 tests, Testcontainers)
+and `PostgresServiceIT` (1 test, environment-provided PostgreSQL). **Docker is not
+installed on this machine** (`docker: command not found`), so they skipped locally. The
+`local` profile run above executed against H2 in PostgreSQL mode with the same Flyway
+migration.
+
+CI (GitHub Actions, run
+[46173982726](https://github.com/Sifr-Dev/Cairn/actions/runs/46173982726)) executed them
+for real: the `verify` job ran 145 unit/API tests plus 3 Testcontainers tests against
+`postgres:17-alpine` with zero skips; the `postgres` job ran `PostgresServiceIT` against
+a PostgreSQL 17 service container; and the `container` job built the multi-stage image
+(`naming to docker.io/library/cairn:ci done`).
 
 ## Architecture
 
