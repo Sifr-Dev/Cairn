@@ -1,3 +1,5 @@
+<img src="assets/negative-mark.svg" alt="Negative" width="64" />
+
 # Cairn
 
 Tamper-evident artifact provenance registry: immutable cairns, hash-chained attestations, verifiable offline.
@@ -5,6 +7,10 @@ Tamper-evident artifact provenance registry: immutable cairns, hash-chained atte
 [![Java 27](https://img.shields.io/badge/Java-27-orange)](pom.xml)
 [![CI](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml/badge.svg)](https://github.com/Sifr-Dev/Cairn/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**Languages:** English | [العربية](README.ar.md)
+
+Negative — SIFR Engineering Renaissance
 
 ## What it is
 
@@ -253,7 +259,8 @@ ETag makes the second writer's conflict explicit (`412`) instead of implicit.
 
 More detail: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) (SLOs, failure modes, runbook)
 and [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) (what the chain does and does not
-prove).
+prove). Arabic editions: [`docs/ar/OPERATIONS.md`](docs/ar/OPERATIONS.md) and
+[`docs/ar/THREAT-MODEL.md`](docs/ar/THREAT-MODEL.md).
 
 ## Limitations
 
