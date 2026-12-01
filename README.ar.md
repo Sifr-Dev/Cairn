@@ -13,8 +13,6 @@
 
 **اللغات:** [English](README.md) | العربية
 
-Negative — SIFR Engineering Renaissance
-
 ## ما هو Cairn
 
 Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ cairn هو ترويسة (header)
@@ -27,6 +25,10 @@ Cairn خدمة HTTP تسجّل من أين جاء artifact البناء. الـ 
 هذا سجلّ (registry)، وليس نظام بناء ولا سجل شفافية (transparency log). يخزّن
 الأدلة ويجعل التعديل قابلًا للكشف؛ لا ينفّذ عمليات بناء ولا ينشر إلى سجل عام
 append-only.
+
+حدود مهمة: تُسجَّل التواقيع لكن لا يُتحقَّق منها تشفيريًا، فنتيجة `VERIFIED` تعني
+أن السلسلة سليمة وليس أن بانيًا موثوقًا وقّعها. ومن يستطيع إعادة كتابة السلسلة
+كلها وبصمة رأسها يستطيع تزوير تاريخ متسق.
 
 ## القدرات الحالية
 
@@ -225,7 +227,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 
 ## التحقق
 
-شُغِّل على هذه الآلة، JDK 27.0.1.1 (Arch OpenJDK)، Maven 3.10.0:
+على جهازي (JDK 27.0.1.1، Maven 3.10.0):
 
 ```sh
 $ mvn -B verify
@@ -235,37 +237,9 @@ $ mvn -B verify
 [INFO] BUILD SUCCESS
 ```
 
-تغطية المجالات المطلوبة حسب صنف الاختبار:
-
-| المجال | الاختبارات | الصنف |
-|---|---|---|
-| JSON القانوني والتجزئة | 9 + 13 | `CanonicalJsonTest`، `ChainHasherTest` |
-| سلامة السلسلة والعبث | 12 | `ChainVerifierTest` |
-| دلالات ETag | 7 | `ETagsTest` |
-| عقد HTTP (CRUD، 304، 412، 428، 400، 405، 415، 413) | 16 | `CairnCrudApiTest` |
-| سلوك الإلحاق/التحقق/الإبطال | 12 | `AttestationChainApiTest` |
-| الاستعلامات والتقسيم | 7 | `CairnQueryApiTest` |
-| مصفوفة التصريح و401/403 | 11 | `SecurityMatrixTest` |
-| إصدار الرموز وفكّها | 6 | `TokenApiTest` |
-| تحديد المعدل | 3 | `RateLimitTest` |
-| CORS | 2 | `CorsTest` |
-| actuator والمقاييس والتتبّع | 6 | `ActuatorTest` |
-| عقد OpenAPI | 3 | `OpenApiContractTest` |
-| الاستمرارية والفرادة والقفل المتفائل | 8 | `CairnRepositoryTest` |
-| سلوك الخدمة | 15 | `CairnServiceTest` |
-| سباكة الأمان | 8 + 3 + 4 | `JwtAuthoritiesConverterTest`، `CorrelationIdFilterTest`، `ProductionSafetyCheckTest` |
-
-اختبارات التكامل الأربعة المتخطّاة هي `PostgresContainerIT` (3 اختبارات،
-Testcontainers) و`PostgresServiceIT` (اختبار واحد، PostgreSQL يوفّره البيئة).
-**Docker غير مثبّت على هذه الآلة** (`docker: command not found`؛ يوجد `podman`
-لكن دون مقبس متوافق مع Testcontainers)، لذا تُخطّيت محليًا. تشغيل `local`
-المذكور أعلاه جرى على H2 في وضع PostgreSQL مع ترحيل Flyway نفسه.
-
-نُفِّذت أيضًا دورة تشغيل حقيقية في 2026-11-29: بدء الخدمة بـ profile `local`
-على منفذ بديل، وإصدار رمز، وإنشاء cairn (`ETag: "v0"`)، وإلحاق إفادة
-(`If-Match: "v0"`)، والتحقق (`outcome":"VALID"`)، والتأكد من `304` مع
-`If-None-Match: "v2"`، ومن `428` عند غياب `If-Match`، ومن أن Swagger UI يعيد
-`200`. نجحت كلها.
+تفصيل الاختبارات حسب الصنف، وسبب تخطّي اختبارات تكامل PostgreSQL الأربعة محليًا،
+ومهام CI التي تشغّلها على خادم حقيقي في
+[docs/ar/VERIFICATION.md](docs/ar/VERIFICATION.md).
 
 ## البنية
 
@@ -303,8 +277,6 @@ dev.sifr.cairn
 
 ## القيود
 
-هذه قيود حقيقية، وليست بنود خارطة طريق متنكّرة في صورة تحفّظات.
-
 1. **التوقيعات تُسجَّل ولا تُتحقَّق.** يتحقق السجل من مظروف التوقيع (أحرف
    المعرّف، وقائمة الخوارزميات المسموحة، والترميز) ويربطه بالسلسلة، لكن لا يوجد
    سجل مفاتيح ولا تحقق تشفيري من بايتات التوقيع. نتيجة `VERIFIED` تعني «السلسلة
@@ -334,7 +306,7 @@ dev.sifr.cairn
 9. **خدمة منطقة واحدة وكاتب واحد.** لا نسخ متماثل ولا انتخاب قائد ولا معالجة
    تعارض بين المناطق؛ الصحة تعتمد على primary واحد في PostgreSQL.
 
-## خارطة الطريق (غير منفَّذ)
+## ما لا يفعله
 
 لا شيء مما يلي موجود في هذا المستودع اليوم:
 
