@@ -2,9 +2,11 @@ package dev.sifr.cairn.domain;
 
 import java.util.Arrays;
 import java.util.Base64;
+import org.bouncycastle.crypto.CipherParameters;
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters;
 import org.bouncycastle.crypto.params.MLDSAParameters;
 import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters;
+import org.bouncycastle.crypto.params.ParametersWithContext;
 import org.bouncycastle.crypto.signers.Ed25519Signer;
 import org.bouncycastle.crypto.signers.MLDSASigner;
 
@@ -26,9 +28,12 @@ public final class HybridSignatureVerifier {
     public static final int ML_DSA_65_SIGNATURE_BYTES = 3309;
     public static final int ED25519_PUBLIC_KEY_BYTES = 32;
     public static final int ED25519_SIGNATURE_BYTES = 64;
+    /** FIPS 204 limits the context string to 255 bytes. */
+    public static final int ML_DSA_CONTEXT_MAX_BYTES = 255;
 
     private static final Base64.Decoder BASE64URL = Base64.getUrlDecoder();
     private static final Base64.Encoder BASE64URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final byte[] EMPTY_CONTEXT = new byte[0];
 
     private HybridSignatureVerifier() {
     }
@@ -160,10 +165,36 @@ public final class HybridSignatureVerifier {
         }
     }
 
-    /** ML-DSA-65 verification over the supplied message bytes. Public for vector tests. */
+    /**
+     * ML-DSA-65 verification over the supplied message bytes with an empty
+     * context string, which is what the registry itself signs. Public for vector
+     * tests.
+     */
     public static boolean verifyMlDsa(byte[] publicKey, byte[] message, byte[] signature) {
-        MLDSAPublicKeyParameters parameters =
-                new MLDSAPublicKeyParameters(MLDSAParameters.ml_dsa_65, Arrays.copyOf(publicKey, publicKey.length));
+        return verifyMlDsa(publicKey, message, signature, EMPTY_CONTEXT);
+    }
+
+    /**
+     * ML-DSA-65 verification with an explicit FIPS 204 context string.
+     *
+     * <p>FIPS 204 builds the signed message representative as
+     * {@code 0x00 || len(ctx) || ctx || M}, so a signature made with a non-empty
+     * context only verifies when the same context is supplied. Cairn's own
+     * statements are always signed with the empty context; this overload exists
+     * because the published NIST ACVP sigVer vectors use non-empty contexts and
+     * cannot be reproduced otherwise.
+     */
+    public static boolean verifyMlDsa(byte[] publicKey, byte[] message, byte[] signature, byte[] context) {
+        if (context == null) {
+            throw new IllegalArgumentException("an ML-DSA context is required; pass an empty array for none");
+        }
+        if (context.length > ML_DSA_CONTEXT_MAX_BYTES) {
+            throw new IllegalArgumentException(
+                    "ML-DSA context must be at most " + ML_DSA_CONTEXT_MAX_BYTES + " bytes");
+        }
+        MLDSAPublicKeyParameters key = new MLDSAPublicKeyParameters(MLDSAParameters.ml_dsa_65,
+                Arrays.copyOf(publicKey, publicKey.length));
+        CipherParameters parameters = context.length == 0 ? key : new ParametersWithContext(key, context);
         MLDSASigner verifier = new MLDSASigner();
         verifier.init(false, parameters);
         verifier.update(message, 0, message.length);
