@@ -18,9 +18,10 @@ import java.util.UUID;
 /**
  * Aggregate root of the registry.
  *
- * <p>The header fields (subject, digest, media type, description) are written once
- * and never updated: they are committed to by the genesis hash. Only the head
- * pointer, verification outcome and revocation state are mutable.
+ * <p>The committed header fields (subject, digest and media type) are written once and
+ * are hashed into the genesis link. The description is write-once at the mapping level
+ * but is not part of the genesis pre-image. Only the head pointer, verification outcome
+ * and revocation state are mutable.
  *
  * <p>{@code version} is used both for JPA optimistic locking and as the source of
  * the resource ETag, so a conditional request and a lost-update check share one
