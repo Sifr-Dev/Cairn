@@ -29,6 +29,11 @@ It does not install PostgreSQL, a JWT secret or a systemd unit; see
 %autosetup -n Cairn-%{version}
 
 %build
+if [ -x /usr/lib/jvm/java-27-openjdk/bin/javac ]; then
+    export JAVA_HOME=/usr/lib/jvm/java-27-openjdk
+elif [ -x /usr/lib64/jvm/java-27-openjdk/bin/javac ]; then
+    export JAVA_HOME=/usr/lib64/jvm/java-27-openjdk
+fi
 mvn -B -ntp -DskipTests package
 
 %install
