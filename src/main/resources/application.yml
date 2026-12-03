@@ -114,5 +114,5 @@ info:
   app:
     name: Cairn
     description: Tamper-evident artifact provenance registry
-    version: ${CAIRN_VERSION:0.1.1}
+    version: ${CAIRN_VERSION:0.1.2}
     commit: ${CAIRN_GIT_COMMIT:unknown}

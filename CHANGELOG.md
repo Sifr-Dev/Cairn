@@ -6,11 +6,32 @@ newest released entry here.
 
 ## Unreleased
 
+_Nothing yet._
+
+## [0.1.2] - 2026-12-03
+
+### Added
+
+- Arabic editions of the architecture, trust, threat model, verification and operations
+  documents, alongside a rebuilt Arabic README.
+- A `release` Maven profile that attaches sources and Javadoc, signs the artifacts and
+  targets the Central Portal, with publishing left manual.
+- A tag-driven release workflow that checks the tag against the project version and
+  publishes the runnable jar with `SHA256SUMS`.
+- Distribution packaging for Debian, Fedora, openSUSE, Gentoo and Nix.
+
 ### Changed
 
+- The trust layer is the single reference for the checkpoint requirement; every other
+  document defers to it, so the rule is stated once.
 - Documentation restructured around architecture, trust, threat model, verification and
-  operations. The checkpoint requirement is defined in one place.
+  operations.
 - The Sifr v6 mark replaces the earlier brand asset.
+
+### Fixed
+
+- The genesis hash is documented as committing to the subject, digest and media type
+  only, which matches the implementation.
 
 ## [0.1.1] - 2026-12-01
 
