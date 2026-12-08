@@ -6,7 +6,27 @@ newest released entry here.
 
 ## Unreleased
 
-_Nothing yet._
+### Added
+
+- `packaging/README.md`: channels, real source and artifact hashes, rebuild
+  commands, and an explicit verified/pending matrix.
+
+### Changed
+
+- Every package channel (Debian, Fedora, openSUSE, Gentoo, Nix) installs the
+  same documentation set under `<doc>/docs/`, including the Arabic editions in
+  `docs/ar/`.
+- The Arabic deep documents use `معياري` for canonical, `نقطة نهاية` for
+  endpoint and `ناتج البناء` for artifact.
+
+### Fixed
+
+- The runnable jar is byte-reproducible: `project.build.outputTimestamp` pins
+  the 0.1.2 release commit time and `.mvn/jvm.config` fixes the build JVM to
+  UTC, so the same tree produces the same sha256 locally and in the Nix
+  sandbox. The already published 0.1.2 jar predates the fix.
+- The Nix derivation carries the verified Maven dependency hash instead of
+  `lib.fakeHash`, and the launcher resolves the jar from its own prefix.
 
 ## [0.1.2] - 2025-11-13
 
