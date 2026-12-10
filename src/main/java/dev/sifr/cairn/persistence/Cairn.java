@@ -1,9 +1,6 @@
 package dev.sifr.cairn.persistence;
 
 import dev.sifr.cairn.domain.CairnStatus;
-import dev.sifr.cairn.domain.CheckpointState;
-import dev.sifr.cairn.domain.SignatureState;
-import dev.sifr.cairn.domain.TrustState;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -82,21 +79,6 @@ public class Cairn {
     @Column(name = "revocation_reason", length = 500)
     private String revocationReason;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "signature_state", nullable = false, length = 32)
-    private SignatureState signatureState;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "trust_state", nullable = false, length = 32)
-    private TrustState trustState;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "checkpoint_state", nullable = false, length = 32)
-    private CheckpointState checkpointState;
-
-    @Column(name = "last_checkpoint_sequence", nullable = false)
-    private long lastCheckpointSequence;
-
     protected Cairn() {
         // for JPA
     }
@@ -112,10 +94,6 @@ public class Cairn {
         this.headHash = genesisHash;
         this.attestationCount = 0;
         this.status = CairnStatus.UNVERIFIED;
-        this.signatureState = SignatureState.UNSIGNED;
-        this.trustState = TrustState.UNVERIFIED;
-        this.checkpointState = CheckpointState.NONE;
-        this.lastCheckpointSequence = 0;
         this.createdBy = createdBy;
         this.createdAt = now;
         this.updatedAt = now;
@@ -134,24 +112,6 @@ public class Cairn {
         this.updatedAt = now;
     }
 
-    public void recordVerification(CairnStatus outcome, SignatureState signatures, TrustState trust,
-                                   CheckpointState checkpoint, long checkpointSequence, String verifier, Instant now) {
-        this.status = outcome;
-        this.signatureState = signatures;
-        this.trustState = trust;
-        this.checkpointState = checkpoint;
-        this.lastCheckpointSequence = checkpointSequence;
-        this.lastVerifiedAt = now;
-        this.lastVerifiedBy = verifier;
-        this.updatedAt = now;
-    }
-
-    /** A submitted checkpoint is a state change, so the ETag advances. */
-    public void recordCheckpoint(long checkpointSequence, Instant now) {
-        this.lastCheckpointSequence = checkpointSequence;
-        this.updatedAt = now;
-    }
-
     public void revoke(String reason, Instant now) {
         this.status = CairnStatus.REVOKED;
         this.revocationReason = reason;
@@ -159,8 +119,7 @@ public class Cairn {
     }
 
     public boolean acceptsAttestations() {
-        return status == CairnStatus.UNVERIFIED || status == CairnStatus.CHAIN_INTACT
-                || status == CairnStatus.TRUSTED;
+        return status == CairnStatus.UNVERIFIED || status == CairnStatus.VERIFIED;
     }
 
     public UUID getId() {
@@ -225,21 +184,5 @@ public class Cairn {
 
     public String getRevocationReason() {
         return revocationReason;
-    }
-
-    public SignatureState getSignatureState() {
-        return signatureState;
-    }
-
-    public TrustState getTrustState() {
-        return trustState;
-    }
-
-    public CheckpointState getCheckpointState() {
-        return checkpointState;
-    }
-
-    public long getLastCheckpointSequence() {
-        return lastCheckpointSequence;
     }
 }

@@ -87,9 +87,9 @@ public final class ChainVerifier {
         if (entries.isEmpty()) {
             outcome = VerificationReport.Outcome.EMPTY;
         } else if (failures.isEmpty()) {
-            outcome = VerificationReport.Outcome.CHAIN_INTACT;
+            outcome = VerificationReport.Outcome.VALID;
         } else {
-            outcome = VerificationReport.Outcome.CHAIN_BROKEN;
+            outcome = VerificationReport.Outcome.INVALID;
         }
         return new VerificationReport(header.id(), outcome, entries.size(), unsigned, link, header.headHash(), failures);
     }
