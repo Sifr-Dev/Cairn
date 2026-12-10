@@ -16,7 +16,7 @@ public class OpenApiConfig {
     @Bean
     OpenAPI cairnOpenApi(ObjectProvider<BuildProperties> buildProperties) {
         String version = buildProperties.getIfAvailable(() -> null) == null
-                ? "0.1.0"
+                ? "0.1.1"
                 : buildProperties.getObject().getVersion();
         return new OpenAPI()
                 .info(new Info()
