@@ -14,15 +14,19 @@ public record VerificationReport(
         List<ChainFailure> failures) {
 
     public enum Outcome {
-        /** Chain recomputes and every link is intact. */
-        VALID,
-        /** At least one link does not recompute. */
-        INVALID,
+        /** Chain recomputes and every link is intact. Says nothing about signer trust. */
+        CHAIN_INTACT,
+        /** At least one link does not recompute or the head/count is inconsistent. */
+        CHAIN_BROKEN,
         /** The cairn has no attestations yet; there is nothing to link. */
         EMPTY
     }
 
     public VerificationReport {
         failures = List.copyOf(failures);
+    }
+
+    public boolean chainIntact() {
+        return outcome == Outcome.CHAIN_INTACT;
     }
 }
