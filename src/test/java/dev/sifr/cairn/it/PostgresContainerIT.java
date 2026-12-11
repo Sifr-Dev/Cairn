@@ -3,7 +3,6 @@ package dev.sifr.cairn.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.sifr.cairn.domain.AttestationKind;
-import dev.sifr.cairn.domain.CairnVerificationReport;
 import dev.sifr.cairn.domain.VerificationReport;
 import dev.sifr.cairn.persistence.Cairn;
 import dev.sifr.cairn.service.AppendAttestationCommand;
@@ -64,7 +63,6 @@ class PostgresContainerIT {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("DELETE FROM cairn_checkpoint");
         jdbc.execute("DELETE FROM attestation");
         jdbc.execute("DELETE FROM cairn");
     }
@@ -103,11 +101,11 @@ class PostgresContainerIT {
         assertThat(after.getAttestationCount()).isEqualTo(2);
         assertThat(after.getVersion()).isEqualTo(2);
 
-        CairnVerificationReport report = service.verify(after.getId(), "it-verifier");
-        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_INTACT);
-        assertThat(report.chain().entriesChecked()).isEqualTo(2);
+        VerificationReport report = service.verify(after.getId(), "it-verifier");
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.VALID);
+        assertThat(report.entriesChecked()).isEqualTo(2);
         assertThat(service.require(after.getId()).getStatus())
-                .isEqualTo(dev.sifr.cairn.domain.CairnStatus.CHAIN_INTACT);
+                .isEqualTo(dev.sifr.cairn.domain.CairnStatus.VERIFIED);
     }
 
     @Test
@@ -119,13 +117,13 @@ class PostgresContainerIT {
         jdbc.update("UPDATE attestation SET payload_json = ? WHERE cairn_id = ?",
                 "{\"artifact\":\"tampered\"}", cairn.getId());
 
-        CairnVerificationReport report = service.verify(cairn.getId(), "it-verifier");
-        assertThat(report.chain().outcome()).isEqualTo(VerificationReport.Outcome.CHAIN_BROKEN);
-        assertThat(report.chain().failures()).isNotEmpty();
+        VerificationReport report = service.verify(cairn.getId(), "it-verifier");
+        assertThat(report.outcome()).isEqualTo(VerificationReport.Outcome.INVALID);
+        assertThat(report.failures()).isNotEmpty();
     }
 
     private AppendAttestationCommand command(String json) {
         return new AppendAttestationCommand(AttestationKind.BUILD, "it-builder", mapper.readTree(json),
-                List.of(new dev.sifr.cairn.domain.SignatureEnvelope(2, "it-key", "hybrid-ml-dsa65-ed25519", "c2ln", "c2ln", "c2ln", "hybrid-ml-dsa65-ed25519", null)), "integration");
+                List.of(new dev.sifr.cairn.domain.Signature("it-key", "ed25519", "c2ln")), "integration");
     }
 }

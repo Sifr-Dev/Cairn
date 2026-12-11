@@ -1,16 +1,10 @@
 package dev.sifr.cairn.api;
 
 import dev.sifr.cairn.service.AttestationNotFoundException;
-import dev.sifr.cairn.service.BuilderNotFoundException;
 import dev.sifr.cairn.service.CairnNotFoundException;
-import dev.sifr.cairn.service.CheckpointConflictException;
-import dev.sifr.cairn.service.DuplicateBuilderException;
 import dev.sifr.cairn.service.DuplicateCairnException;
-import dev.sifr.cairn.service.DuplicateKeyException;
 import dev.sifr.cairn.service.InvalidPreconditionException;
-import dev.sifr.cairn.service.InvalidSignatureException;
 import dev.sifr.cairn.service.InvalidStateException;
-import dev.sifr.cairn.service.KeyNotFoundException;
 import dev.sifr.cairn.service.PayloadTooLargeException;
 import dev.sifr.cairn.service.PreconditionFailedException;
 import dev.sifr.cairn.service.PreconditionRequiredException;
@@ -181,52 +175,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "the authenticated principal lacks the required role", request);
         problem.setType(URI.create("https://cairn.dev/problems/forbidden"));
         return respond(HttpStatus.FORBIDDEN, problem);
-    }
-
-    @ExceptionHandler(BuilderNotFoundException.class)
-    public ResponseEntity<Object> builderNotFound(BuilderNotFoundException ex, WebRequest request) {
-        ProblemDetail problem = problem(404, "Builder not found", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/builder-not-found"));
-        return respond(HttpStatus.NOT_FOUND, problem);
-    }
-
-    @ExceptionHandler(KeyNotFoundException.class)
-    public ResponseEntity<Object> keyNotFound(KeyNotFoundException ex, WebRequest request) {
-        ProblemDetail problem = problem(404, "Key not found", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/key-not-found"));
-        return respond(HttpStatus.NOT_FOUND, problem);
-    }
-
-    @ExceptionHandler(DuplicateBuilderException.class)
-    public ResponseEntity<Object> duplicateBuilder(DuplicateBuilderException ex, WebRequest request) {
-        ProblemDetail problem = problem(409, "Builder already exists", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/duplicate-builder"));
-        return respond(HttpStatus.CONFLICT, problem);
-    }
-
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<Object> duplicateKey(DuplicateKeyException ex, WebRequest request) {
-        ProblemDetail problem = problem(409, "Key already registered", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/duplicate-key"));
-        return respond(HttpStatus.CONFLICT, problem);
-    }
-
-    @ExceptionHandler(InvalidSignatureException.class)
-    public ResponseEntity<Object> invalidSignature(InvalidSignatureException ex, WebRequest request) {
-        ProblemDetail problem = problem(422, "Signature verification failed", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/invalid-signature"));
-        problem.setProperty("signatureStatus", ex.getStatus().name());
-        if (ex.getKeyId() != null) {
-            problem.setProperty("keyId", ex.getKeyId());
-        }
-        return respond(HttpStatus.UNPROCESSABLE_ENTITY, problem);
-    }
-
-    @ExceptionHandler(CheckpointConflictException.class)
-    public ResponseEntity<Object> checkpointConflict(CheckpointConflictException ex, WebRequest request) {
-        ProblemDetail problem = problem(409, "Checkpoint conflict", ex.getMessage(), request);
-        problem.setType(URI.create("https://cairn.dev/problems/checkpoint-conflict"));
-        return respond(HttpStatus.CONFLICT, problem);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
