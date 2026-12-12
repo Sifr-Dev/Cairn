@@ -1,15 +1,1 @@
-<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip0_4_5496)">
-<path d="M64 0H0V64H64V0Z" fill="#020307"/>
-<path d="M64 0H0V64H64V0Z" fill="#E8EDE9"/>
-<path d="M12 50.6667H52L46.6667 38.6667H17.3333L12 50.6667Z" fill="#020307"/>
-<path d="M17.3333 34.6667H46.6666L41.3333 22.6667H22.6666L17.3333 34.6667Z" fill="#020307"/>
-<path d="M22.6667 18.6667H41.3334L36.8 9.33334H27.2L22.6667 18.6667Z" fill="#020307"/>
-<path d="M32 46.6667C33.3255 46.6667 34.4 45.5922 34.4 44.2667C34.4 42.9412 33.3255 41.8667 32 41.8667C30.6745 41.8667 29.6 42.9412 29.6 44.2667C29.6 45.5922 30.6745 46.6667 32 46.6667Z" fill="#E8EDE9"/>
-</g>
-<defs>
-<clipPath id="clip0_4_5496">
-<rect width="64" height="64" fill="white"/>
-</clipPath>
-</defs>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-label="cairn emblem"><rect x="2" y="2" width="96" height="96" rx="2" fill="#FFFFFF" stroke="#11131A" stroke-width="4"/><polygon points="50,16 66,34 34,34" fill="#DC3522"/><rect x="28" y="42" width="44" height="14" fill="#008484"/><rect x="18" y="64" width="64" height="18" fill="#0D0F17"/></svg>
