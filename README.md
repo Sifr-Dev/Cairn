@@ -31,45 +31,6 @@ checkpoint status as separate answers.
 
 Cairn is a registry. It is not a build system, a policy engine or a transparency log.
 
-## The guarantee, and the one it does not make
-
-Cairn guarantees that stored history is tamper-evident. If a row, a link, a head hash
-or one of the header fields committed by the genesis hash (subject, digest or media
-type) changes after it was written, verification recomputes the chain and reports the
-failure with a sequence number. If a statement carries a registered hybrid signature,
-both components must verify. If a checkpoint signed outside the registry matches the
-current head, a rewrite of the whole chain becomes a head mismatch.
-
-Cairn does not guarantee that an artifact is trustworthy. A verified signature proves
-that a registered key signed a statement. It does not prove that the builder was
-honest, that the key stayed where it was provisioned, or that the predicate is true.
-It also cannot detect a full re-forge by an actor who can rewrite every row and the
-recorded head, unless a checkpoint is kept outside the database and checked there.
-The checkpoint requirement and its single opt-out are defined in
-[docs/TRUST.md](docs/TRUST.md).
-
-## Limits
-
-- **No HSM or KMS integration.** Cairn stores public keys and verifies signatures. It
-  has no PKCS#11, HSM or cloud KMS binding. Private key custody, signing and nonce
-  generation stay with the producer.
-- **No key generation.** The registry has no endpoint that creates, derives, imports
-  or exports a private key, and no signing endpoint. Key registration requires a proof
-  of possession over the registration statement.
-- **Post-quantum scope is verification of ML-DSA-65 only.** One suite exists:
-  `hybrid-ml-dsa-65+ed25519`. There is no ML-DSA key generation, no ML-DSA-44 or
-  ML-DSA-87, no ML-KEM and no post-quantum transport. The implementation is the pinned
-  Bouncy Castle 1.87 lightweight API; raising it is a deliberate change to the trust
-  root.
-- **No transparency log or independent witness.** There is no Rekor publication and no
-  external Merkle log. A checkpoint is a signature, not a public log.
-- **No identity binding.** Key registration is an operator assertion about a key, not
-  OIDC, SPIFFE or keyless identity.
-- **Description is metadata.** It is write-once through the API but is not part of the
-  genesis hash, so verification does not cover it.
-- **No multi-tenancy, per-subject authorization, deletion or retention controls.**
-- **No benchmarks.** This README makes no latency or throughput claims.
-
 ## Quick start
 
 Requires JDK 27, Maven 3.10, `curl` and `jq`. The `local` profile runs on in-memory H2

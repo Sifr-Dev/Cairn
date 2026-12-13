@@ -127,12 +127,3 @@ Token characteristics: HS256, 15-minute TTL, `iss` validated, `sub` is the clien
   response. Payload size is capped, entry count is not. This is a known limitation.
 - Verification is synchronous and O(n). A caller with `ATTESTOR` can repeatedly verify
   a large chain; the rate limiter is the only brake.
-
-## Out of scope
-
-- Network-level attacks: TLS termination and proxy hardening.
-- PostgreSQL hardening, backup encryption and operator insider access.
-- Build-system compromise. Cairn records what it is told.
-- Supply-chain attacks on Cairn's own dependencies and build.
-- Post-quantum confidentiality. Cairn signs and verifies statements; it does not
-  provide a post-quantum transport.

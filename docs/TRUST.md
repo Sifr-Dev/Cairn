@@ -161,14 +161,3 @@ A checkpoint is what makes a full re-forge detectable: an actor who can rewrite 
 row can also rewrite the head, but cannot produce a checkpoint signature over the new
 head without the checkpoint key. The checkpoint must be kept outside the database and
 checked there; a copy stored only inside the same database proves nothing.
-
-## What this layer does not do
-
-- It does not prove that a builder was honest or that the predicate is true.
-- It does not bind a builder to an external identity. Registration is a proof of
-  possession of a key; an `ADMIN` asserts that the key belongs to that builder. Keyless
-  and OIDC identity binding are not implemented.
-- It does not protect against a compromised `ADMIN`, who can register a key for any
-  builder.
-- It does not sign. Signing, key custody and nonce generation are the client's
-  responsibility; deterministic and hedged ML-DSA signatures are both accepted.
