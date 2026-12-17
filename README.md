@@ -190,4 +190,4 @@ Arabic editions: [README](README.ar.md), [architecture](docs/ar/ARCHITECTURE.md)
 
 ## License
 
-MIT. Copyright (c) 2026 Mohamed Salahy. See [LICENSE](LICENSE).
+MIT. Copyright (c) 2026 Mohamed Salahi. See [LICENSE](LICENSE).
